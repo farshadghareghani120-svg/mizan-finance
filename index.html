@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>میزان | مدیریت اقساط</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--tx:#18222d;--mu:#667585;--bd:#dfe5ea;--pr:#0b7a5c;--pr2:#e3f4ee;--rd:#c0392b;--rd2:#fdeceb;--or:#b9770e;--or2:#fdf3e1}
+@media(prefers-color-scheme:dark){:root{--bg:#10161c;--card:#19212a;--tx:#e8edf1;--mu:#93a1ae;--bd:#2b3743;--pr:#3ec9a0;--pr2:#16332b;--rd:#ff7b6e;--rd2:#3a1f1d;--or:#f0b44c;--or2:#3a2d14}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Vazirmatn,Tahoma,sans-serif;line-height:1.7}
+header{display:flex;gap:8px;align-items:center;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0;flex:1}
+main{max-width:1000px;margin:0 auto;padding:16px}
+button,.btn{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:6px 14px;border-radius:8px;cursor:pointer}
+button.p{background:var(--pr);border-color:var(--pr);color:#fff}
+input{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
+label{display:block;margin:10px 0 4px;color:var(--mu);font-size:13px}
+.box{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;max-width:420px;margin:40px auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;cursor:pointer}
+.card:hover{border-color:var(--pr)}
+.card h3{margin:0 0 2px;font-size:15px}.mu{color:var(--mu);font-size:13px}
+.bar{height:8px;background:var(--bd);border-radius:4px;margin:10px 0 6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pr)}
+.chip{display:inline-block;padding:1px 10px;border-radius:99px;font-size:12px}
+.ok{background:var(--pr2);color:var(--pr)}.od{background:var(--rd2);color:var(--rd)}.sn{background:var(--or2);color:var(--or)}
+.alert{background:var(--or2);border:1px solid var(--or);border-radius:12px;padding:10px 14px;margin-bottom:14px}
+.alert.r{background:var(--rd2);border-color:var(--rd)}
+.alert div{font-size:14px}
+.tw{overflow-x:auto;background:var(--card);border:1px solid var(--bd);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:620px}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}
+th{color:var(--mu);font-weight:600;position:sticky;top:0;background:var(--card)}
+dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);width:min(420px,92vw);font-family:inherit}
+dialog::backdrop{background:#0008}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:8px 18px;border-radius:8px;display:none;z-index:9}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<dialog id="dlg"></dialog>
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+const $=s=>document.querySelector(s), app=$('#app'), dlg=$('#dlg');
+const FA='۰۱۲۳۴۵۶۷۸۹';
+const fa=x=>String(x).replace(/\d/g,d=>FA[d]);
+const nd=s=>String(s).replace(/[۰-۹]/g,d=>FA.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const money=n=>n==null?'—':fa(Number(n).toLocaleString('en-US').replace(/,/g,'٬'))+' ریال';
+const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',3500)};
+
+/* ---- Jalali helpers (via Intl, no library) ---- */
+const jf=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
+const toJ=d=>{const o={};jf.formatToParts(d).forEach(p=>o[p.type]=+p.value);return[o.year,o.month,o.day]};
+function toG(y,m,d){const b=Date.UTC(y+621,2,21)+((m-1)*30.44+d-1)*864e5;
+ for(let k=-20;k<=20;k++){const x=new Date(b+k*864e5),j=toJ(x);if(j[0]==y&&j[1]==m&&j[2]==d)return x}return null}
+const dOf=s=>{const[y,m,d]=s.slice(0,10).split('-');return new Date(Date.UTC(+y,m-1,+d))};
+const jstr=d=>{const[y,m,x]=toJ(d);return fa(y+'/'+String(m).padStart(2,'0')+'/'+String(x).padStart(2,'0'))};
+const now=new Date(),T=new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()));
+const daysTo=i=>Math.round((dOf(i.due_date)-T)/864e5);
+
+/* ---- state ---- */
+let sb,S={loans:[],inst:[],pm:{},rm:{},view:'home',open:false,uid:null};
+const cfg=()=>({u:localStorage.getItem('mz_url'),k:localStorage.getItem('mz_key')});
+
+function setup(){
+ app.innerHTML=`<div class="box"><h2>اتصال به Supabase</h2>
+ <p class="mu">آدرس پروژه و کلید عمومی (anon / publishable) را وارد کنید. کلید service_role را هرگز وارد نکنید.</p>
+ <label>Project URL</label><input id="u" dir="ltr" placeholder="https://xxxx.supabase.co">
+ <label>Anon / Publishable key</label><input id="k" dir="ltr">
+ <div class="row"><button class="p" id="go">ذخیره</button></div></div>`;
+ $('#go').onclick=()=>{const u=$('#u').value.trim(),k=$('#k').value.trim();
+  if(!/^https:\/\/.+\.supabase\.co$/.test(u)||k.length<20)return toast('آدرس یا کلید درست نیست');
+  localStorage.setItem('mz_url',u);localStorage.setItem('mz_key',k);boot()}
+}
+function login(){
+ app.innerHTML=`<div class="box"><h2>ورود به میزان</h2>
+ <label>ایمیل</label><input id="e" type="email" dir="ltr" autocomplete="username">
+ <label>رمز عبور</label><input id="w" type="password" dir="ltr" autocomplete="current-password">
+ <div class="row"><button class="p" id="go">ورود</button><button id="cfg">تغییر اتصال</button></div></div>`;
+ const go=async()=>{const{error}=await sb.auth.signInWithPassword({email:$('#e').value.trim(),password:$('#w').value});
+  if(error)return toast('ورود ناموفق: '+error.message);start()};
+ $('#go').onclick=go;$('#w').onkeydown=e=>e.key==='Enter'&&go();
+ $('#cfg').onclick=()=>{localStorage.removeItem('mz_url');localStorage.removeItem('mz_key');setup()};
+}
+async function boot(){
+ const c=cfg();if(!c.u||!c.k)return setup();
+ sb=supabase.createClient(c.u,c.k);
+ const{data}=await sb.auth.getSession();data.session?start():login();
+}
+async function start(){
+ app.innerHTML='<main class="mu">در حال بارگذاری…</main>';
+ const{data:{user}}=await sb.auth.getUser();S.uid=user.id;
+ const q=(t,o)=>sb.from(t).select('*').is('deleted_at',null).order(o).limit(3000);
+ const[l,i,p,r]=await Promise.all([q('loans','start_date'),q('installments','due_date'),q('payments','paid_at'),q('receipts','created_at')]);
+ const err=l.error||i.error||p.error||r.error;if(err)return toast('خطا: '+err.message);
+ S.loans=l.data;S.inst=i.data;S.pm={};S.rm={};
+ p.data.forEach(x=>S.pm[x.installment_id]=x);r.data.forEach(x=>S.rm[x.payment_id]=x);
+ render();
+}
+const status=i=>{if(S.pm[i.id])return['پرداخت‌شده','ok'];const d=daysTo(i);
+ return d<0?['عقب‌افتاده '+fa(-d)+' روز','od']:d<=7?['سررسید '+(d?fa(d)+' روز دیگر':'امروز'),'sn']:['آینده','']};
+
+function header(back){return `<header>${back?'<button id="bk">← بازگشت</button>':''}<h1>میزان | مدیریت اقساط</h1>
+ <button id="ex">خروجی اکسل</button><button id="lo">خروج</button></header>`}
+function wire(){
+ $('#bk')&&($('#bk').onclick=()=>{S.view='home';render()});
+ $('#ex').onclick=exportXlsx;
+ $('#lo').onclick=async()=>{await sb.auth.signOut();login()};
+}
+function render(){S.view==='home'?home():detail(S.view)}
+
+function home(){
+ const al=S.inst.filter(i=>!S.pm[i.id]&&daysTo(i)<=7).map(i=>[i,daysTo(i)]).sort((a,b)=>a[1]-b[1]);
+ const name=id=>(S.loans.find(l=>l.id===id)||{}).loan_name;
+ const hasOd=al.some(a=>a[1]<0);
+ const banner=al.length?`<div class="alert ${hasOd?'r':''}"><b>هشدار سررسید</b>${al.slice(0,8).map(([i,d])=>
+  `<div>${esc(name(i.loan_id))} — قسط ${fa(i.installment_no)} — ${jstr(dOf(i.due_date))} — ${d<0?'عقب‌افتاده '+fa(-d)+' روز':d?fa(d)+' روز دیگر':'امروز'}</div>`).join('')}
+  ${al.length>8?`<div class="mu">و ${fa(al.length-8)} مورد دیگر</div>`:''}</div>`:'';
+ const cards=S.loans.map(l=>{
+  const is=S.inst.filter(i=>i.loan_id===l.id),paid=is.filter(i=>S.pm[i.id]).length;
+  const od=is.filter(i=>!S.pm[i.id]&&daysTo(i)<0).length,nx=is.find(i=>!S.pm[i.id]);
+  return `<div class="card" data-id="${l.id}"><h3>${esc(l.loan_name)}</h3><div class="mu">${esc(l.bank_name||'')}</div>
+   <div class="bar"><i style="width:${is.length?paid/is.length*100:0}%"></i></div>
+   <div class="mu">${fa(paid)} از ${fa(is.length)} قسط پرداخت‌شده${l.total_installments?'':' (بدون پایان مشخص)'}</div>
+   <div style="margin-top:6px">${od?`<span class="chip od">${fa(od)} قسط عقب‌افتاده</span> `:''}
+   ${nx?`<span class="chip ${status(nx)[1]}">بعدی: ${jstr(dOf(nx.due_date))}</span>`:'<span class="chip ok">تمام‌شده</span>'}</div></div>`}).join('');
+ app.innerHTML=header(false)+`<main>${banner}<div class="grid">${cards}</div></main>`;
+ wire();document.querySelectorAll('.card').forEach(c=>c.onclick=()=>{S.view=c.dataset.id;render()});
+}
+
+function detail(id){
+ const l=S.loans.find(x=>x.id===id),is=S.inst.filter(i=>i.loan_id===id).filter(i=>!S.open||!S.pm[i.id]);
+ const rows=is.map(i=>{const p=S.pm[i.id],[s,c]=status(i);
+  return `<tr><td>${fa(i.installment_no??'')}</td><td>${jstr(dOf(i.due_date))}</td><td>${money(i.expected_amount)}</td>
+  <td><span class="chip ${c}">${s}</span></td><td>${p?jstr(dOf(p.paid_at)):'—'}</td><td>${p?money(p.amount):'—'}</td>
+  <td>${p&&S.rm[p.id]?'📎':''}</td><td><button data-i="${i.id}">${p?'ویرایش':'ثبت پرداخت'}</button></td></tr>`}).join('');
+ app.innerHTML=header(true)+`<main><h2 style="margin:0">${esc(l.loan_name)}</h2><div class="mu">${esc(l.bank_name||'')} ${l.notes?'— '+esc(l.notes):''}</div>
+ <div class="row"><label style="margin:0"><input type="checkbox" id="op" style="width:auto" ${S.open?'checked':''}> فقط پرداخت‌نشده‌ها</label></div>
+ <div class="tw"><table><tr><th>#</th><th>سررسید</th><th>مبلغ مورد انتظار</th><th>وضعیت</th><th>تاریخ پرداخت</th><th>مبلغ پرداختی</th><th>فیش</th><th></th></tr>${rows}</table></div></main>`;
+ wire();$('#op').onchange=e=>{S.open=e.target.checked;render()};
+ document.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>pay(b.dataset.i));
+}
+
+async function pay(iid){
+ const i=S.inst.find(x=>x.id===iid),p=S.pm[iid],r=p&&S.rm[p.id];
+ let link='';
+ if(r){const{data}=await sb.storage.from(r.bucket_id).createSignedUrl(r.object_path,300);
+  if(data)link=`<div class="row"><a href="${data.signedUrl}" target="_blank" rel="noopener">📎 مشاهده فیش فعلی (${esc(r.original_file_name)})</a></div>`}
+ dlg.innerHTML=`<h3>قسط ${fa(i.installment_no??'')} — سررسید ${jstr(dOf(i.due_date))}</h3>
+ <label>تاریخ پرداخت (شمسی، مثل ۱۴۰۵/۰۹/۲۰)</label><input id="pd" dir="ltr" value="${p?nd(jstr(dOf(p.paid_at))):''}" placeholder="1405/09/20">
+ <label>مبلغ پرداختی (ریال)</label><input id="pa" dir="ltr" inputmode="numeric" value="${p?p.amount:(i.expected_amount||'')}">
+ <label>فیش واریزی (jpg / png / webp / pdf، حداکثر ۱۰ مگابایت)</label><input id="pf" type="file" accept="image/jpeg,image/png,image/webp,application/pdf">
+ ${link}<div class="row"><button class="p" id="sv">ذخیره</button><button id="cl">انصراف</button></div>`;
+ dlg.showModal();$('#cl').onclick=()=>dlg.close();
+ $('#sv').onclick=async()=>{
+  const m=nd($('#pd').value).trim().match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})$/);
+  const g=m&&toG(+m[1],+m[2],+m[3]),amt=Number(nd($('#pa').value).replace(/[,٬\s]/g,'')),f=$('#pf').files[0];
+  if(!g)return toast('تاریخ را مثل ۱۴۰۵/۰۹/۲۰ وارد کنید');
+  if(!(amt>0))return toast('مبلغ باید بیشتر از صفر باشد');
+  if(f&&(f.size>10485760||!['image/jpeg','image/png','image/webp','application/pdf'].includes(f.type)))return toast('نوع یا حجم فایل مجاز نیست');
+  const paid_at=g.toISOString().slice(0,10)+'T12:00:00+03:30';
+  let row,e;
+  if(p){({data:row,error:e}=await sb.from('payments').update({amount:amt,paid_at}).eq('id',p.id).select().single())}
+  else{({data:row,error:e}=await sb.from('payments').insert({installment_id:iid,amount:amt,paid_at}).select().single())}
+  if(e)return toast('خطا: '+e.message);
+  S.pm[iid]=row;
+  if(f){const ext=f.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'bin';
+   const path=`${S.uid}/${row.id}/${Date.now()}.${ext}`;
+   const u=await sb.storage.from('payment-receipts').upload(path,f,{contentType:f.type});
+   if(u.error)toast('پرداخت ثبت شد ولی آپلود فیش ناموفق بود: '+u.error.message);
+   else{const{data:rc,error:e2}=await sb.from('receipts').insert({payment_id:row.id,object_path:path,original_file_name:f.name,mime_type:f.type,file_size:f.size}).select().single();
+    if(e2)toast('خطا در ثبت فیش: '+e2.message);else S.rm[row.id]=rc}}
+  dlg.close();toast('ذخیره شد');render()};
+}
+
+function exportXlsx(){
+ const rows=S.inst.map(i=>{const l=S.loans.find(x=>x.id===i.loan_id),p=S.pm[i.id];
+  return{'وام':l.loan_name,'بانک':l.bank_name,'شماره قسط':i.installment_no,'سررسید':nd(jstr(dOf(i.due_date))),
+  'مبلغ مورد انتظار':i.expected_amount,'وضعیت':status(i)[0],'تاریخ پرداخت':p?nd(jstr(dOf(p.paid_at))):'','مبلغ پرداختی':p?p.amount:''}});
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'اقساط');
+ XLSX.writeFile(wb,'mizan-installments.xlsx');
+}
+boot();
+</script>
+</body>
+</html>
