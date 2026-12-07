@@ -87,7 +87,7 @@ function login(){
  const go=async()=>{const{error}=await sb.auth.signInWithPassword({email:$('#e').value.trim(),password:$('#w').value});
   if(error)return toast('ورود ناموفق: '+error.message);start()};
  $('#sp').onchange=e=>$('#w').type=e.target.checked?'text':'password';
- $('#go').onclick=go;$('#w').onkeydown=e=>e.key==='Enter'&&go();
+ $('#go').onclick=go;$('#w').onkeydown=e=>{if(e.key==='Enter')go()};
  $('#cfg').onclick=()=>{localStorage.removeItem('mz_url');localStorage.removeItem('mz_key');setup()};
 }
 async function boot(){
