@@ -16,6 +16,7 @@ main{max-width:1000px;margin:0 auto;padding:16px}
 button,.btn{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:6px 14px;border-radius:8px;cursor:pointer}
 button.p{background:var(--pr);border-color:var(--pr);color:#fff}
 input{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
+input[type=password]{font-family:Arial,Helvetica,sans-serif;letter-spacing:2px}
 label{display:block;margin:10px 0 4px;color:var(--mu);font-size:13px}
 .box{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;max-width:420px;margin:40px auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
@@ -81,9 +82,11 @@ function login(){
  app.innerHTML=`<div class="box"><h2>ورود به میزان</h2>
  <label>ایمیل</label><input id="e" type="email" dir="ltr" autocomplete="username">
  <label>رمز عبور</label><input id="w" type="password" dir="ltr" autocomplete="current-password">
+ <div class="row"><label style="margin:0"><input type="checkbox" id="sp" style="width:auto"> نمایش رمز</label></div>
  <div class="row"><button class="p" id="go">ورود</button><button id="cfg">تغییر اتصال</button></div></div>`;
  const go=async()=>{const{error}=await sb.auth.signInWithPassword({email:$('#e').value.trim(),password:$('#w').value});
   if(error)return toast('ورود ناموفق: '+error.message);start()};
+ $('#sp').onchange=e=>$('#w').type=e.target.checked?'text':'password';
  $('#go').onclick=go;$('#w').onkeydown=e=>e.key==='Enter'&&go();
  $('#cfg').onclick=()=>{localStorage.removeItem('mz_url');localStorage.removeItem('mz_key');setup()};
 }
