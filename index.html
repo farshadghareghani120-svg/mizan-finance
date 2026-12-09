@@ -314,7 +314,8 @@ function assistant(){
    lines.push(`k${keys.length}|${l.loan_name}|${l.bank_name||''}|قسط ${i.installment_no}|سررسید ${nd(jstr(dOf(i.due_date)))}|مبلغ ${i.expected_amount??'نامشخص'}`)}));
   let file=null;try{if(f)file=await fileB64(f)}catch(e){return st.textContent='خطا: '+e.message}
   const{data,error}=await sb.functions.invoke('ai-assistant',{body:{text:txt,today:nd(jstr(T)),list:lines.join('\n'),file}});
-  if(error||!data||data.error)return st.textContent='خطا: '+((data&&data.error)||(error&&error.message)||'نامشخص');
+  if(error){let m=error.message;try{const j=await error.context.json();m=j.error||j.message||m}catch(e){}return st.textContent='خطا: '+m}
+  if(!data||data.error)return st.textContent='خطا: '+((data&&data.error)||'نامشخص');
   const iid=keys[(parseInt(String(data.match||'').replace(/\D/g,''))||0)-1];
   if(!iid)return st.textContent='قسط مطابق پیدا نشد. '+(data.summary||'لطفاً نام وام را دقیق‌تر بگویید.');
   dlg.close();pay(iid,{amt:data.amount,date:data.paid_date,file:f,note:data.summary,conf:data.confidence});
