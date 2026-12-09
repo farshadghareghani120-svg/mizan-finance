@@ -54,6 +54,9 @@ dialog::backdrop{background:#0008}
 .cg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}.cg i{font-style:normal;color:var(--mu);font-size:12px}
 .cg button{padding:4px 0;border:0;background:none}.cg button:hover{background:var(--pr2)}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:8px 18px;border-radius:8px;display:none;z-index:99}
+select{font:inherit;padding:2px 4px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
+.ck{font-size:11px;line-height:1.35;text-align:center}.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.kp button{padding:10px 0;font-size:16px}
+.dg{color:var(--rd)}
 @media(max-width:820px){.mb{display:inline-block}.side{position:fixed;right:0;top:56px;transform:translateX(100%);transition:.2s;z-index:25;box-shadow:0 0 30px #0005}.side.open{transform:none}main{padding:12px}}
 </style>
 </head>
@@ -93,13 +96,15 @@ function jpick(inp){
  const len=(y,m)=>m<7?31:m<12?30:(toG(y,12,30)?30:29);
  function draw(){
   const off=(toG(y,m,1).getUTCDay()+1)%7,L=len(y,m);
-  let h=`<div class="ch"><button type="button" data-a="-12">«</button><button type="button" data-a="-1">‹</button><b>${MN[m-1]} ${fa(y)}</b><button type="button" data-a="1">›</button><button type="button" data-a="12">»</button></div><div class="cg">`+[...'شیدسچپج'].map(c=>`<i>${c}</i>`).join('')+'<span></span>'.repeat(off);
+  let h=`<div class="ch"><button type="button" data-a="-12">«</button><button type="button" data-a="-1">‹</button><span><select data-k="m">${MN.map((n,k)=>`<option value="${k+1}" ${k+1==m?'selected':''}>${n}</option>`).join('')}</select> <select data-k="y">${Array.from({length:61},(_,k)=>y-30+k).map(v=>`<option value="${v}" ${v==y?'selected':''}>${fa(v)}</option>`).join('')}</select></span><button type="button" data-a="1">›</button><button type="button" data-a="12">»</button></div><div class="cg">`+[...'شیدسچپج'].map(c=>`<i>${c}</i>`).join('')+'<span></span>'.repeat(off);
   for(let d=1;d<=L;d++)h+=`<button type="button" data-d="${d}">${fa(d)}</button>`;
-  pn.innerHTML=h+'</div>';
+  pn.innerHTML=h+'</div><div class="row" style="margin:6px 0 0"><button type="button" data-t="1">امروز</button></div>';
  }
+ pn.onchange=e=>{const t=e.target;if(t.dataset.k==='m')m=+t.value;else if(t.dataset.k==='y')y=+t.value;draw()};
  pn.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.t){[y,m]=toJ(T);draw();return}
   if(b.dataset.a){const t=y*12+m-1+ +b.dataset.a;y=Math.floor(t/12);m=t%12+1;draw()}
-  else if(b.dataset.d){inp.value=fa(y+'/'+String(m).padStart(2,'0')+'/'+String(b.dataset.d).padStart(2,'0'));pn.hidden=true}};
+  else if(b.dataset.d){inp.value=fa(y+'/'+String(m).padStart(2,'0')+'/'+String(b.dataset.d).padStart(2,'0'));pn.hidden=true;inp.dispatchEvent(new Event('input'))}};
  inp.onclick=inp.onfocus=()=>{const mm=nd(inp.value).match(/^(\d{4})\/(\d{1,2})/);if(mm&&toG(+mm[1],+mm[2],1)){y=+mm[1];m=+mm[2]}draw();pn.hidden=false};
  dlg.onclick=e=>{if(!w.contains(e.target))pn.hidden=true};
 }
@@ -141,9 +146,9 @@ async function start(){
  const q=(t,o)=>sb.from(t).select('*').is('deleted_at',null).order(o).limit(3000);
  const[l,i,p,r]=await Promise.all([q('loans','start_date'),q('installments','due_date'),q('payments','paid_at'),q('receipts','created_at')]);
  const err=l.error||i.error||p.error||r.error;if(err)return toast('خطا: '+err.message);
- S.loans=l.data;S.inst=i.data;S.pm={};S.rm={};
- p.data.forEach(x=>S.pm[x.installment_id]=x);r.data.forEach(x=>S.rm[x.payment_id]=x);
- await loadProfile();render();
+ S.loans=l.data;const okL=new Set(S.loans.map(x=>x.id));S.inst=i.data.filter(x=>okL.has(x.loan_id));S.pm={};S.rm={};
+ const okI=new Set(S.inst.map(x=>x.id));p.data.forEach(x=>okI.has(x.installment_id)&&(S.pm[x.installment_id]=x));r.data.forEach(x=>S.rm[x.payment_id]=x);
+ await loadProfile();presence();render();
 }
 const status=i=>{if(S.pm[i.id])return['پرداخت‌شده','ok'];const d=daysTo(i);
  return d<0?['عقب‌افتاده '+fa(-d)+' روز','od']:d<=7?['سررسید '+(d?fa(d)+' روز دیگر':'امروز'),'sn']:['آینده','']};
@@ -160,12 +165,13 @@ function go(v){S.view=v;render();window.scrollTo(0,0)}
 function wire(){
  document.querySelectorAll('[data-v]').forEach(a=>a.onclick=()=>go(a.dataset.v));
  $('#ex').onclick=exportXlsx;$('#nl').onclick=newLoan;$('#mb').onclick=()=>$('#sd').classList.toggle('open');
- $('#lo').onclick=async()=>{await sb.auth.signOut();login()};
+ $('#tl').onclick=tools;$('#ai').onclick=assistant;tick();if(!window._ck)window._ck=setInterval(tick,1000);
+ $('#lo').onclick=async()=>{if(S.ch){sb.removeChannel(S.ch);S.ch=null}await sb.auth.signOut();login()};
 }
 function shell(inner){
  const side=l=>{const o=l.settled_at?0:odOf(l);return `<a class="nv ${S.view===l.id?'on':''}" data-v="${l.id}">${esc(l.loan_name)}${o?`<span class="bd2">${fa(o)}</span>`:''}</a>`};
  const act=S.loans.filter(l=>!l.settled_at),done=S.loans.filter(l=>l.settled_at);
- app.innerHTML=`<div class="top"><button class="mb" id="mb">☰</button><h1>میزان | مدیریت اقساط</h1><button id="ex">خروجی اکسل</button><span data-v="profile" style="cursor:pointer">${av()}</span><button id="lo">خروج</button></div>
+ app.innerHTML=`<div class="top"><button class="mb" id="mb">☰</button><h1>میزان</h1><span class="ck"><b id="clk"></b><br><span id="onl"></span></span><button id="tl">🧰 ابزارها</button><button id="ai">🤖 دستیار</button><button id="ex">اکسل</button><span data-v="profile" style="cursor:pointer">${av()}</span><button id="lo">خروج</button></div>
  <div class="shell"><aside class="side" id="sd">
  <div class="pf" data-v="profile">${av('lg')}<div><b>${esc(nm())}</b><div class="mu">${esc(S.prof.job_title||S.email||'')}</div></div></div>
  <a class="nv ${S.view==='home'?'on':''}" data-v="home">🏠 داشبورد</a><a class="nv ${S.view==='profile'?'on':''}" data-v="profile">👤 پروفایل من</a>
@@ -205,13 +211,14 @@ function detail(id){
  const rows=is.map(i=>{const p=S.pm[i.id],[s,c]=status(i);
   return `<tr><td>${fa(i.installment_no??'')}</td><td>${jstr(dOf(i.due_date))}</td><td>${money(i.expected_amount)}</td>
   <td><span class="chip ${c}">${s}</span></td><td>${p?jstr(dOf(p.paid_at)):'—'}</td><td>${p?money(p.amount):'—'}</td>
-  <td>${p&&S.rm[p.id]?'📎':''}</td><td><button data-i="${i.id}">${p?'ویرایش':'ثبت پرداخت'}</button> <button data-e="${i.id}" title="ویرایش سررسید و مبلغ مورد انتظار">✎</button></td></tr>`}).join('');
+  <td>${p&&S.rm[p.id]?'📎':''}</td><td><button data-i="${i.id}">${p?'ویرایش':'ثبت پرداخت'}</button> <button data-e="${i.id}" title="ویرایش سررسید و مبلغ مورد انتظار">✎</button> <button data-x="${i.id}" class="dg" title="حذف قسط">🗑</button></td></tr>`}).join('');
  shell(`<h2 style="margin:0">${esc(l.loan_name)} ${dn?'<span class="chip ok">تسویه کامل</span>':''}</h2><div class="mu">${esc(l.bank_name||'')} ${l.notes?'— '+esc(l.notes):''}</div>
- <div class="row"><button id="ad">+ افزودن قسط</button><button id="st" class="${dn?'':'p'}">${dn?'فعال‌سازی مجدد وام':'تسویه کامل وام'}</button>
+ <div class="row"><button id="ad">+ افزودن قسط</button><button id="dl" class="dg">حذف وام</button><button id="st" class="${dn?'':'p'}">${dn?'فعال‌سازی مجدد وام':'تسویه کامل وام'}</button>
  <label style="margin:0"><input type="checkbox" id="op" style="width:auto" ${S.open?'checked':''}> فقط پرداخت‌نشده‌ها</label></div>
  <div class="tw"><table><tr><th>#</th><th>سررسید</th><th>مبلغ مورد انتظار</th><th>وضعیت</th><th>تاریخ پرداخت</th><th>مبلغ پرداختی</th><th>فیش</th><th></th></tr>${rows}</table></div>`);
  $('#op').onchange=e=>{S.open=e.target.checked;render()};
- $('#ad').onclick=()=>editInst(null,id);$('#st').onclick=()=>settle(l,!dn);
+ $('#ad').onclick=()=>editInst(null,id);$('#dl').onclick=()=>delLoan(l);
+ document.querySelectorAll('button[data-x]').forEach(b=>b.onclick=()=>delInst(b.dataset.x));$('#st').onclick=()=>settle(l,!dn);
  document.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>pay(b.dataset.i));
  document.querySelectorAll('button[data-e]').forEach(b=>b.onclick=()=>editInst(b.dataset.e,id));
 }
@@ -237,6 +244,81 @@ function profile(){
   await loadProfile();render();toast('پروفایل ذخیره شد')};
  $('#cp').onclick=async()=>{const v=$('#np').value;if(v.length<8)return toast('رمز باید حداقل ۸ نویسه باشد');
   const{error}=await sb.auth.updateUser({password:v});toast(error?'خطا: '+error.message:'رمز عوض شد')};
+}
+
+
+function tick(){const e=$('#clk');if(!e)return;const n=new Date(),d=new Date(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate()));
+ e.textContent=n.toLocaleDateString('fa-IR',{weekday:'long'})+' '+jstr(d)+' — '+n.toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+ const o=$('#onl');if(o)o.textContent='🟢 '+fa(S.online||1)+' نفر آنلاین'}
+function presence(){
+ if(S.ch)return;
+ const ch=sb.channel('mizan-online',{config:{presence:{key:Math.random().toString(36).slice(2)}}});
+ ch.on('presence',{event:'sync'},()=>{S.online=Object.keys(ch.presenceState()).length;tick()}).subscribe(async st=>{if(st==='SUBSCRIBED')await ch.track({t:Date.now()})});
+ S.ch=ch;
+}
+async function delLoan(l){
+ if(!confirm('وام «'+l.loan_name+'» حذف شود؟ (از برنامه پنهان می‌شود)'))return;
+ const{error}=await sb.from('loans').update({deleted_at:new Date().toISOString()}).eq('id',l.id);
+ if(error)return toast('خطا: '+error.message);
+ S.inst.filter(i=>i.loan_id===l.id).forEach(i=>delete S.pm[i.id]);
+ S.inst=S.inst.filter(i=>i.loan_id!==l.id);S.loans=S.loans.filter(x=>x.id!==l.id);S.view='home';render();toast('وام حذف شد');
+}
+async function delInst(iid){
+ const i=S.inst.find(x=>x.id===iid),p=S.pm[iid];
+ if(!confirm('قسط '+(i.installment_no??'')+(p?' و پرداخت مربوط به آن':'')+' حذف شود؟'))return;
+ const t=new Date().toISOString();
+ if(p){const r=await sb.from('payments').update({deleted_at:t}).eq('id',p.id);if(r.error)return toast('خطا: '+r.error.message)}
+ const{error}=await sb.from('installments').update({deleted_at:t}).eq('id',iid);if(error)return toast('خطا: '+error.message);
+ delete S.pm[iid];S.inst=S.inst.filter(x=>x.id!==iid);render();toast('قسط حذف شد');
+}
+
+function tools(){
+ dlg.innerHTML=`<h3>ابزارها</h3><div class="row"><button class="p" id="t1">تبدیل تاریخ</button><button id="t2">ماشین حساب</button><button id="cl" style="margin-inline-start:auto">بستن</button></div><div id="tb"></div>`;
+ dlg.showModal();$('#cl').onclick=()=>dlg.close();
+ const conv=()=>{$('#tb').innerHTML=`<label>تاریخ شمسی (از تقویم انتخاب کنید)</label><input id="tj" dir="ltr" placeholder="1405/09/20"><div id="tg" class="mu">میلادی: —</div>
+  <label>تاریخ میلادی</label><input id="tm" type="date"><div id="tr" class="mu">شمسی: —</div>`;
+  jpick($('#tj'));
+  $('#tj').oninput=()=>{const g=parseJ($('#tj').value);$('#tg').textContent='میلادی: '+(g?iso(g)+' ('+g.toLocaleDateString('fa-IR',{weekday:'long',timeZone:'UTC'})+')':'—')};
+  $('#tm').oninput=()=>{const v=$('#tm').value;$('#tr').textContent='شمسی: '+(v?jstr(dOf(v))+' ('+dOf(v).toLocaleDateString('fa-IR',{weekday:'long',timeZone:'UTC'})+')':'—')}};
+ const calc=()=>{$('#tb').innerHTML=`<input id="cd" dir="ltr" inputmode="decimal" placeholder="0"><div id="cf" class="mu">&nbsp;</div><div class="kp">${['C','⌫','(',')','7','8','9','÷','4','5','6','×','1','2','3','−','0','.','=','+'].map(k=>`<button data-k="${k}" ${k==='='?'class="p"':''}>${k}</button>`).join('')}</div>`;
+  const d=$('#cd'),fmt=()=>{const v=Number(d.value);$('#cf').textContent=isFinite(v)&&d.value&&/^-?[\d.]+$/.test(d.value)?fa(v.toLocaleString('en-US').replace(/,/g,'٬')):'\u00a0'};
+  const run=()=>{const x=nd(d.value).replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/٬|,/g,'');
+   if(!/^[\d+\-*/.() ]+$/.test(x))return toast('عبارت درست نیست');
+   try{const v=Function('"use strict";return('+x+')')();d.value=String(+v.toFixed(6));fmt()}catch(e){toast('عبارت درست نیست')}};
+  $('.kp').onclick=e=>{const k=e.target.dataset.k;if(!k)return;
+   if(k==='C')d.value='';else if(k==='⌫')d.value=d.value.slice(0,-1);else if(k==='=')run();else d.value+=k;fmt()};
+  d.oninput=fmt;d.onkeydown=e=>{if(e.key==='Enter')run()}};
+ $('#t1').onclick=conv;$('#t2').onclick=calc;conv();
+}
+
+function fileB64(f){return new Promise((res,rej)=>{
+ if(f.type==='application/pdf'){if(f.size>4e6)return rej(new Error('حجم PDF بیشتر از ۴ مگابایت است'));const r=new FileReader();r.onload=()=>res({type:f.type,data:r.result.split(',')[1]});r.readAsDataURL(f);return}
+ const im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);res({type:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]})};
+ im.onerror=()=>rej(new Error('تصویر خوانده نشد'));im.src=URL.createObjectURL(f)})}
+
+function assistant(){
+ dlg.innerHTML=`<h3>🤖 دستیار هوشمند</h3><p class="mu">دستور متنی یا صوتی بده (مثلاً «قسط وام مهر ایران را امروز ۱۲ میلیون تومان پرداخت کردم») و یا عکس فیش را بارگذاری کن. نتیجه را قبل از ثبت می‌بینی و تأیید می‌کنی.</p>
+ <textarea id="at" rows="3" placeholder="دستور شما…"></textarea>
+ <div class="row"><button id="mic">🎤 دستور صوتی</button><input id="af" type="file" accept="image/*,application/pdf"></div>
+ <div class="row"><button class="p" id="ag">پردازش</button><button id="cl">انصراف</button></div><div id="as" class="mu"></div>`;
+ dlg.showModal();$('#cl').onclick=()=>dlg.close();
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ $('#mic').onclick=()=>{if(!SR)return toast('برای دستور صوتی از Chrome استفاده کنید');const r=new SR();r.lang='fa-IR';r.interimResults=true;
+  r.onresult=e=>{$('#at').value=[...e.results].map(x=>x[0].transcript).join(' ')};r.onerror=e=>toast('خطای میکروفون: '+e.error);
+  r.onend=()=>{const b=$('#mic');if(b)b.textContent='🎤 دستور صوتی'};r.start();$('#mic').textContent='🔴 در حال گوش دادن…'};
+ $('#ag').onclick=async()=>{
+  const txt=$('#at').value.trim(),f=$('#af').files[0];if(!txt&&!f)return toast('دستور یا فیش را وارد کنید');
+  const st=$('#as');st.textContent='در حال پردازش…';
+  const keys=[],lines=[];
+  S.loans.filter(l=>!l.settled_at).forEach(l=>S.inst.filter(i=>i.loan_id===l.id&&!S.pm[i.id]).slice(0,4).forEach(i=>{keys.push(i.id);
+   lines.push(`k${keys.length}|${l.loan_name}|${l.bank_name||''}|قسط ${i.installment_no}|سررسید ${nd(jstr(dOf(i.due_date)))}|مبلغ ${i.expected_amount??'نامشخص'}`)}));
+  let file=null;try{if(f)file=await fileB64(f)}catch(e){return st.textContent='خطا: '+e.message}
+  const{data,error}=await sb.functions.invoke('ai-assistant',{body:{text:txt,today:nd(jstr(T)),list:lines.join('\n'),file}});
+  if(error||!data||data.error)return st.textContent='خطا: '+((data&&data.error)||(error&&error.message)||'نامشخص');
+  const iid=keys[(parseInt(String(data.match||'').replace(/\D/g,''))||0)-1];
+  if(!iid)return st.textContent='قسط مطابق پیدا نشد. '+(data.summary||'لطفاً نام وام را دقیق‌تر بگویید.');
+  dlg.close();pay(iid,{amt:data.amount,date:data.paid_date,file:f,note:data.summary,conf:data.confidence});
+ };
 }
 
 async function settle(l,on){
@@ -284,17 +366,17 @@ function newLoan(){
   S.loans.push(l);S.inst.push(...r.data);S.inst.sort((a,b)=>a.due_date<b.due_date?-1:1);dlg.close();toast('وام اضافه شد');render()};
 }
 
-async function pay(iid){
+async function pay(iid,pre){
  const i=S.inst.find(x=>x.id===iid),p=S.pm[iid],r=p&&S.rm[p.id];
  let link='';
  if(r){const{data}=await sb.storage.from(r.bucket_id).createSignedUrl(r.object_path,300);
   if(data)link=`<div class="row"><a href="${data.signedUrl}" target="_blank" rel="noopener">📎 مشاهده فیش فعلی (${esc(r.original_file_name)})</a></div>`}
- dlg.innerHTML=`<h3>قسط ${fa(i.installment_no??'')} — سررسید ${jstr(dOf(i.due_date))}</h3>
- <label>تاریخ پرداخت (از تقویم انتخاب کنید)</label><input id="pd" dir="ltr" value="${p?nd(jstr(dOf(p.paid_at))):''}" placeholder="1405/09/20">
- <label>مبلغ پرداختی (ریال)</label><input id="pa" dir="ltr" inputmode="numeric" value="${p?p.amount:(i.expected_amount||'')}">
+ dlg.innerHTML=`${pre?`<div class="alert">🤖 ${esc(pre.note||'')}<br><span class="mu">اطمینان: ${esc(pre.conf||'?')} — لطفاً مقادیر را بررسی کنید و با «ذخیره» تأیید کنید.</span></div>`:''}<h3>${esc((S.loans.find(l=>l.id===i.loan_id)||{}).loan_name)} — قسط ${fa(i.installment_no??'')} — سررسید ${jstr(dOf(i.due_date))}</h3>
+ <label>تاریخ پرداخت (از تقویم انتخاب کنید)</label><input id="pd" dir="ltr" value="${p?nd(jstr(dOf(p.paid_at))):(pre&&pre.date?nd(pre.date):'')}" placeholder="1405/09/20">
+ <label>مبلغ پرداختی (ریال)</label><input id="pa" dir="ltr" inputmode="numeric" value="${p?p.amount:((pre&&pre.amt)||i.expected_amount||'')}">
  <label>فیش واریزی (jpg / png / webp / pdf، حداکثر ۱۰ مگابایت)</label><input id="pf" type="file" accept="image/jpeg,image/png,image/webp,application/pdf">
  ${link}<div class="row"><button class="p" id="sv">ذخیره</button><button id="cl">انصراف</button></div>`;
- dlg.showModal();jpick($('#pd'));$('#cl').onclick=()=>dlg.close();
+ dlg.showModal();jpick($('#pd'));if(pre&&pre.file){const dt=new DataTransfer();dt.items.add(pre.file);$('#pf').files=dt.files}$('#cl').onclick=()=>dlg.close();
  $('#sv').onclick=async()=>{
   const m=nd($('#pd').value).trim().match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})$/);
   const g=m&&toG(+m[1],+m[2],+m[3]),amt=Number(nd($('#pa').value).replace(/[,٬\s]/g,'')),f=$('#pf').files[0];
