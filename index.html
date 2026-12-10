@@ -34,14 +34,19 @@ main{flex:1;min-width:0;padding:18px;max-width:1100px}
 .pc{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px;max-width:720px}
 .fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 14px}
 .box{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;max-width:420px;margin:40px auto}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;cursor:pointer}
-.card:hover{border-color:var(--pr)}.card h3{margin:0 0 2px;font-size:15px}.mu{color:var(--mu);font-size:13px}
-.bar{height:8px;background:var(--bd);border-radius:4px;margin:10px 0 6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pr)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:8px}
+.card{position:relative;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:9px 12px;cursor:pointer}
+.card:hover{border-color:var(--pr)}.card h3{margin:0;font-size:14px;padding-left:56px;line-height:1.5}.card .mu{font-size:12px}.mu{color:var(--mu);font-size:13px}
+.bar{height:5px;background:var(--bd);border-radius:4px;margin:6px 0 4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pr)}
 .chip{display:inline-block;padding:1px 10px;border-radius:99px;font-size:12px}
 .ok{background:var(--gn2);color:var(--gn)}.od{background:var(--rd2);color:var(--rd)}.sn{background:var(--or2);color:var(--or)}
-.alert{background:var(--or2);border:1px solid var(--or);border-radius:14px;padding:10px 14px;margin-bottom:14px}
-.alert.r{background:var(--rd2);border-color:var(--rd)}.alert div{font-size:14px}
+.alert{background:var(--or2);border:1px solid var(--or);border-radius:12px;padding:6px 12px;margin-bottom:10px}
+.alert.r{background:var(--rd2);border-color:var(--rd)}.alert div{font-size:12.5px}
+.alert summary{cursor:pointer;font-size:13px;font-weight:600}
+.ss{display:flex;flex-wrap:wrap;gap:4px 20px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:7px 14px;font-size:12.5px;color:var(--mu);margin-bottom:10px}
+.ss b{color:var(--tx);font-size:13.5px;margin-inline-start:4px}.ss .r b{color:var(--rd)}
+.ca{position:absolute;top:6px;left:6px;display:flex;gap:3px}.ca button{padding:0 7px;font-size:12px;line-height:22px;border-radius:8px}
+.chip{font-size:11.5px;padding:0 8px}
 .tw{overflow-x:auto;background:var(--card);border:1px solid var(--bd);border-radius:14px}
 table{width:100%;border-collapse:collapse;font-size:14px;min-width:620px}
 th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}
@@ -213,21 +218,23 @@ function home(){
  const name=id=>(S.loans.find(l=>l.id===id)||{}).loan_name;
  const nx=open.find(i=>i.due_date&&daysTo(i)>=0),odN=open.filter(i=>daysTo(i)<0).length;
  const sum=Object.values(S.pm).flat().reduce((t,p)=>t+Number(p.amount),0);
- const stats=`<div class="stats"><div class="stat"><span class="mu">وام‌های فعال</span><b>${fa(act.length)}</b></div>
-  <div class="stat r"><span class="mu">اقساط عقب‌افتاده</span><b>${fa(odN)}</b></div>
-  <div class="stat o"><span class="mu">سررسید بعدی</span><b>${nx?jstr(dOf(nx.due_date)):'—'}</b><span class="mu">${nx?esc(name(nx.loan_id)):''}</span></div>
-  <div class="stat g"><span class="mu">مجموع پرداخت‌شده</span><b style="font-size:16px">${money(sum)}</b></div></div>`;
- const banner=al.length?`<div class="alert ${al.some(a=>a[1]<0)?'r':''}"><b>هشدار سررسید</b>${al.slice(0,8).map(([i,d])=>
+ const stats=`<div class="ss"><span>وام‌های فعال<b>${fa(act.length)}</b></span><span class="r">عقب‌افتاده<b>${fa(odN)}</b></span>
+  <span>سررسید بعدی<b>${nx?jstr(dOf(nx.due_date)):'—'}</b>${nx?'<span style="font-size:11.5px"> · '+esc(name(nx.loan_id))+'</span>':''}</span><span>مجموع پرداخت‌شده<b>${money(sum)}</b></span></div>`;
+ const late=al.filter(a=>a[1]<0).length;
+ const banner=al.length?`<details class="alert ${late?'r':''}"><summary>⚠ ${late?fa(late)+' قسط عقب‌افتاده':''}${late&&al.length>late?' و ':''}${al.length>late?fa(al.length-late)+' سررسید نزدیک':''} — برای دیدن جزئیات کلیک کن</summary>${al.slice(0,10).map(([i,d])=>
   `<div>${esc(name(i.loan_id))} — قسط ${fa(i.installment_no)} — ${jstr(dOf(i.due_date))} — ${d<0?'عقب‌افتاده '+fa(-d)+' روز':d?fa(d)+' روز دیگر':'امروز'}</div>`).join('')}
-  ${al.length>8?`<div class="mu">و ${fa(al.length-8)} مورد دیگر</div>`:''}</div>`:'';
+  ${al.length>10?`<div class="mu">و ${fa(al.length-10)} مورد دیگر</div>`:''}</details>`:'';
  const card=l=>{
   const is=S.inst.filter(i=>i.loan_id===l.id),paid=is.filter(isPaid).length,dn=!!l.settled_at,od=odOf(l),n=is.find(i=>!isPaid(i));
-  const tag=dn?'<span class="chip ok">تسویه کامل</span>':`${od?`<span class="chip od">${fa(od)} قسط عقب‌افتاده</span> `:''}${n?`<span class="chip ${status(n)[1]}">بعدی: ${jstr(dOf(n.due_date))}</span>`:'<span class="chip ok">تمام‌شده</span>'}`;
-  return `<div class="card" data-v="${l.id}"><h3>${esc(l.loan_name)}</h3><div class="mu">${esc(l.bank_name||'')}</div>
+  const tag=dn?'<span class="chip ok">تسویه کامل</span>':`${od?`<span class="chip od">${fa(od)} عقب‌افتاده</span> `:''}${n?`<span class="chip ${status(n)[1]}">بعدی: ${jstr(dOf(n.due_date))}</span>`:'<span class="chip ok">تمام‌شده</span>'}`;
+  return `<div class="card" data-v="${l.id}"><div class="ca"><button data-el="${l.id}" title="ویرایش وام">✎</button><button data-dl="${l.id}" class="dg" title="حذف وام">🗑</button></div>
+   <h3>${esc(l.loan_name)}</h3><div class="mu">${esc(l.bank_name||'')}</div>
    <div class="bar"><i style="width:${is.length?paid/is.length*100:0}%"></i></div>
-   <div class="mu">${fa(paid)} از ${fa(is.length)} قسط پرداخت‌شده${l.total_installments?'':' (بدون پایان مشخص)'}</div><div style="margin-top:6px">${tag}</div></div>`};
- shell(`<h2 style="margin:0 0 2px">سلام ${esc(nm())} 👋</h2><div class="mu" style="margin-bottom:14px">امروز ${jstr(T)}</div>${stats}${banner}<div class="grid">${act.map(card).join('')}</div>
-  ${done.length?`<h3 class="mu">وام‌های تسویه‌شده (غیرفعال)</h3><div class="grid" style="opacity:.65">${done.map(card).join('')}</div>`:''}`);
+   <div class="mu">${fa(paid)} از ${fa(is.length)} قسط${l.total_installments?'':' · بدون پایان'}</div><div style="margin-top:4px">${tag}</div></div>`};
+ shell(`<div style="margin:0 0 8px;font-size:15px"><b>سلام ${esc(nm())} 👋</b> <span class="mu">— امروز ${jstr(T)}</span></div>${stats}${banner}<div class="grid">${act.map(card).join('')}</div>
+  ${done.length?`<h4 class="mu" style="margin:14px 0 6px">وام‌های تسویه‌شده (غیرفعال)</h4><div class="grid" style="opacity:.65">${done.map(card).join('')}</div>`:''}`);
+ document.querySelectorAll('[data-el]').forEach(b=>b.onclick=e=>{e.stopPropagation();editLoan(S.loans.find(x=>x.id===b.dataset.el))});
+ document.querySelectorAll('[data-dl]').forEach(b=>b.onclick=e=>{e.stopPropagation();delLoan(S.loans.find(x=>x.id===b.dataset.dl))});
 }
 
 function detail(id){
