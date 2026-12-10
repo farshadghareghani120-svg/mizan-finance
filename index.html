@@ -47,6 +47,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;min-width:620px}
 th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}
 th{color:var(--mu);font-weight:600;background:var(--card)}
 dialog{border:1px solid var(--bd);border-radius:14px;background:var(--card);color:var(--tx);width:min(420px,92vw);font-family:inherit}
+dialog{max-height:90vh;overflow:auto}
 dialog::backdrop{background:#0008}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
 .pw{position:relative}.cal{position:absolute;z-index:20;top:100%;right:0;left:0;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px;box-shadow:0 6px 20px #0003}
@@ -81,10 +82,11 @@ const jf=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:'numeric',month
 const toJ=d=>{const o={};jf.formatToParts(d).forEach(p=>o[p.type]=+p.value);return[o.year,o.month,o.day]};
 function toG(y,m,d){const b=Date.UTC(y+621,2,21)+((m-1)*30.44+d-1)*864e5;
  for(let k=-20;k<=20;k++){const x=new Date(b+k*864e5),j=toJ(x);if(j[0]==y&&j[1]==m&&j[2]==d)return x}return null}
-const dOf=s=>{const[y,m,d]=s.slice(0,10).split('-');return new Date(Date.UTC(+y,m-1,+d))};
-const jstr=d=>{const[y,m,x]=toJ(d);return fa(y+'/'+String(m).padStart(2,'0')+'/'+String(x).padStart(2,'0'))};
+const dOf=s=>{if(!s)return null;const[y,m,d]=s.slice(0,10).split('-');return new Date(Date.UTC(+y,m-1,+d))};
+const jstr=d=>{if(!d)return'—';const[y,m,x]=toJ(d);return fa(y+'/'+String(m).padStart(2,'0')+'/'+String(x).padStart(2,'0'))};
 const now=new Date(),T=new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()));
-const daysTo=i=>Math.round((dOf(i.due_date)-T)/864e5);
+const daysTo=i=>i.due_date?Math.round((dOf(i.due_date)-T)/864e5):9999;
+const byDue=(a,b)=>(a.due_date||'9999')<(b.due_date||'9999')?-1:1;
 
 
 const MN=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
@@ -107,7 +109,7 @@ function jpick(inp){
   if(b.dataset.a){const t=y*12+m-1+ +b.dataset.a;y=Math.floor(t/12);m=t%12+1;draw()}
   else if(b.dataset.d){inp.value=fa(y+'/'+String(m).padStart(2,'0')+'/'+String(b.dataset.d).padStart(2,'0'));pn.hidden=true;inp.dispatchEvent(new Event('input'))}};
  inp.onclick=inp.onfocus=()=>{const mm=nd(inp.value).match(/^(\d{4})\/(\d{1,2})/);if(mm&&toG(+mm[1],+mm[2],1)){y=+mm[1];m=+mm[2]}draw();pn.hidden=false};
- dlg.onclick=e=>{if(!w.contains(e.target))pn.hidden=true};
+ const hd=e=>{if(!w.isConnected){document.removeEventListener('mousedown',hd);return}if(!w.contains(e.target))pn.hidden=true};document.addEventListener('mousedown',hd);
 }
 
 
@@ -169,7 +171,7 @@ const pays=i=>S.pm[i.id]||[];
 const paidSum=i=>pays(i).reduce((t,p)=>t+Number(p.amount),0);
 const isPaid=i=>{const s=paidSum(i),e=Number(i.expected_amount);return e>0?s>=e:s>0};
 const remain=i=>Math.max(0,Number(i.expected_amount||0)-paidSum(i));
-const nextOf=l=>{const n=S.inst.find(i=>i.loan_id===l.id&&!isPaid(i));return n?n.due_date:'9999'};
+const nextOf=l=>{const n=S.inst.find(i=>i.loan_id===l.id&&!isPaid(i));return n?(n.due_date||'9998'):'9999'};
 const sortL=a=>[...a].sort((x,y)=>nextOf(x)<nextOf(y)?-1:nextOf(x)>nextOf(y)?1:0);
 const status=i=>{if(isPaid(i))return['پرداخت‌شده','ok'];
  const d=daysTo(i),pt=paidSum(i)>0&&i.expected_amount>0?' — مانده '+money(remain(i)):'';
@@ -209,7 +211,7 @@ function home(){
  const open=S.inst.filter(i=>ids.has(i.loan_id)&&!isPaid(i));
  const al=open.filter(i=>daysTo(i)<=7).map(i=>[i,daysTo(i)]).sort((a,b)=>a[1]-b[1]);
  const name=id=>(S.loans.find(l=>l.id===id)||{}).loan_name;
- const nx=open.find(i=>daysTo(i)>=0),odN=open.filter(i=>daysTo(i)<0).length;
+ const nx=open.find(i=>i.due_date&&daysTo(i)>=0),odN=open.filter(i=>daysTo(i)<0).length;
  const sum=Object.values(S.pm).flat().reduce((t,p)=>t+Number(p.amount),0);
  const stats=`<div class="stats"><div class="stat"><span class="mu">وام‌های فعال</span><b>${fa(act.length)}</b></div>
   <div class="stat r"><span class="mu">اقساط عقب‌افتاده</span><b>${fa(odN)}</b></div>
@@ -233,7 +235,7 @@ function detail(id){
  const rows=is.map(i=>{const ps=pays(i),[s,c]=status(i);
   return `<tr><td>${fa(i.installment_no??'')}</td><td>${jstr(dOf(i.due_date))}</td><td>${money(i.expected_amount)}</td>
   <td><span class="chip ${c}">${s}</span></td><td>${ps.length?ps.map(x=>jstr(dOf(x.paid_at))).join('<br>'):'—'}</td><td>${ps.length?ps.map(x=>money(x.amount)).join('<br>')+(ps.length>1?'<br><b>جمع: '+money(paidSum(i))+'</b>':''):'—'}</td>
-  <td>${ps.some(x=>S.rm[x.id])?'📎':''}</td><td style="white-space:normal;min-width:150px">${esc(i.notes||'')}</td><td><button data-i="${i.id}">${ps.length?'پرداخت‌ها ('+fa(ps.length)+')':'ثبت پرداخت'}</button> <button data-e="${i.id}" title="ویرایش سررسید و مبلغ مورد انتظار">✎</button> <button data-x="${i.id}" class="dg" title="حذف قسط">🗑</button></td></tr>`}).join('');
+  <td>${ps.some(x=>S.rm[x.id])?'📎':''}</td><td style="white-space:normal;min-width:150px">${esc(i.notes||'')}</td><td><button data-i="${i.id}">${ps.length?'پرداخت‌ها ('+fa(ps.length)+')':'ثبت پرداخت'}</button> <button data-e="${i.id}" title="ویرایش کامل ردیف">✎</button> <button data-x="${i.id}" class="dg" title="حذف قسط">🗑</button></td></tr>`}).join('');
  shell(`<h2 style="margin:0">${esc(l.loan_name)} ${dn?'<span class="chip ok">تسویه کامل</span>':''}</h2><div class="mu">${esc(l.bank_name||'')} ${l.notes?'— '+esc(l.notes):''}</div>
  <div class="row"><button id="el">✎ ویرایش وام</button><button id="ad">+ افزودن قسط</button><button id="dl" class="dg">حذف وام</button><button id="st" class="${dn?'':'p'}">${dn?'فعال‌سازی مجدد وام':'تسویه کامل وام'}</button>
  <label style="margin:0"><input type="checkbox" id="op" style="width:auto" ${S.open?'checked':''}> فقط پرداخت‌نشده‌ها</label></div>
@@ -365,23 +367,56 @@ async function settle(l,on){
  l.settled_at=v;S.view='home';render();toast(on?'وام تسویه شد':'وام فعال شد');
 }
 
+async function upRec(pid,f){
+ const ext=f.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'bin',path=`${S.uid}/${pid}/${Date.now()}.${ext}`;
+ const u=await sb.storage.from('payment-receipts').upload(path,f,{contentType:f.type});
+ if(u.error)return toast('آپلود فیش ناموفق: '+u.error.message);
+ const{data,error}=await sb.from('receipts').insert({payment_id:pid,object_path:path,original_file_name:f.name,mime_type:f.type,file_size:f.size}).select().single();
+ if(error)toast('خطا در ثبت فیش: '+error.message);else S.rm[pid]=data;
+}
 function editInst(iid,lid){
- const i=iid&&S.inst.find(x=>x.id===iid);
- dlg.innerHTML=`<h3>${i?'ویرایش قسط '+fa(i.installment_no??''):'افزودن قسط جدید'}</h3>
- <label>تاریخ سررسید (از تقویم انتخاب کنید)</label><input id="dd" dir="ltr" value="${i?nd(jstr(dOf(i.due_date))):''}">
- <label>مبلغ مورد انتظار (ریال، اختیاری)</label><input id="da" dir="ltr" inputmode="numeric" value="${i&&i.expected_amount!=null?i.expected_amount:''}">
+ const i=iid&&S.inst.find(x=>x.id===iid),ps=i?pays(i):[];
+ const prow=p=>`<div class="pr" data-p="${p?p.id:''}" style="border:1px solid var(--bd);border-radius:10px;padding:4px 10px 8px;margin:6px 0">
+  <div class="fg"><div><label>تاریخ پرداخت</label><input class="pd" dir="ltr" value="${p?nd(jstr(dOf(p.paid_at))):''}"></div>
+  <div><label>مبلغ پرداخت (ریال)</label><input class="pa" dir="ltr" inputmode="numeric" value="${p?p.amount:''}"></div></div>
+  <label>فیش ${p&&S.rm[p.id]?'(یک فیش ثبت شده؛ برای افزودن فیش دیگر فایل انتخاب کن)':''}</label><input class="pf" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></div>`;
+ dlg.innerHTML=`<h3>${i?'ویرایش ردیف قسط':'افزودن قسط جدید'}</h3>
+ <div class="fg"><div><label>شماره قسط</label><input id="dno" dir="ltr" inputmode="numeric" value="${i&&i.installment_no!=null?i.installment_no:''}"></div>
+ <div><label>تاریخ سررسید</label><input id="dd" dir="ltr" value="${i&&i.due_date?nd(jstr(dOf(i.due_date))):''}"></div></div>
+ <label>مبلغ مورد انتظار (ریال)</label><input id="da" dir="ltr" inputmode="numeric" value="${i&&i.expected_amount!=null?i.expected_amount:''}">
  <label>توضیحات</label><input id="dn" value="${esc(i&&i.notes||'')}">
+ <h4 style="margin:14px 0 0">پرداخت‌ها</h4><div class="mu">هر فیلد را می‌توانی خالی کنی. برای حذف یک پرداخت، تاریخ و مبلغ آن را خالی کن.</div>
+ <div id="prs">${ps.map(prow).join('')}</div><div class="row"><button id="pp">+ افزودن پرداخت</button></div>
  <div class="row"><button class="p" id="sv">ذخیره</button><button id="cl">انصراف</button></div>`;
- dlg.showModal();jpick($('#dd'));$('#cl').onclick=()=>dlg.close();
+ dlg.showModal();jpick($('#dd'));dlg.querySelectorAll('.pd').forEach(jpick);$('#cl').onclick=()=>dlg.close();
+ $('#pp').onclick=()=>{$('#prs').insertAdjacentHTML('beforeend',prow(null));jpick($('#prs').lastElementChild.querySelector('.pd'))};
+ const num=v=>{v=nd(v).replace(/[,٬\s]/g,'');return v===''?null:Number(v)};
  $('#sv').onclick=async()=>{
-  const g=parseJ($('#dd').value),a=nd($('#da').value).replace(/[,٬\s]/g,''),amt=a?Number(a):null;
-  if(!g)return toast('تاریخ سررسید را انتخاب کنید');if(a&&!(amt>=0))return toast('مبلغ درست نیست');
+  const dv=$('#dd').value.trim(),g=dv?parseJ(dv):null;if(dv&&!g)return toast('تاریخ سررسید درست نیست');
+  const no=num($('#dno').value),ea=num($('#da').value);
+  if(no!==null&&!Number.isInteger(no))return toast('شماره قسط باید عدد صحیح باشد');
+  if(ea!==null&&!(ea>=0))return toast('مبلغ مورد انتظار درست نیست');
+  const items=[...dlg.querySelectorAll('.pr')].map(el=>{const d=el.querySelector('.pd').value.trim(),a=el.querySelector('.pa').value,f=el.querySelector('.pf').files[0];
+   return{id:el.dataset.p,g:d?parseJ(d):null,a:num(a),f,empty:!d&&nd(a).trim()===''}});
+  for(const x of items){if(x.empty&&!x.f)continue;
+   if(!x.g||!(x.a>0))return toast('برای هر پرداخت، تاریخ و مبلغ (بیشتر از صفر) لازم است؛ یا هر دو را خالی کن تا حذف شود');
+   if(x.f&&(x.f.size>10485760||!['image/jpeg','image/png','image/webp','application/pdf'].includes(x.f.type)))return toast('نوع یا حجم فایل مجاز نیست')}
+  const iv={installment_no:no,due_date:g?iso(g):null,expected_amount:ea,notes:$('#dn').value.trim()||null};
   let r;
-  if(i){r=await sb.from('installments').update({due_date:iso(g),expected_amount:amt,notes:$('#dn').value.trim()||null}).eq('id',i.id).select().single();if(!r.error)Object.assign(i,r.data)}
-  else{const no=Math.max(0,...S.inst.filter(x=>x.loan_id===lid).map(x=>x.installment_no||0))+1;
-   r=await sb.from('installments').insert({loan_id:lid,installment_no:no,due_date:iso(g),expected_amount:amt,notes:$('#dn').value.trim()||null}).select().single();if(!r.error)S.inst.push(r.data)}
+  if(i){r=await sb.from('installments').update(iv).eq('id',i.id).select().single();if(!r.error)Object.assign(i,r.data)}
+  else{if(no===null)iv.installment_no=Math.max(0,...S.inst.filter(x=>x.loan_id===lid).map(x=>x.installment_no||0))+1;
+   r=await sb.from('installments').insert({loan_id:lid,...iv}).select().single();if(!r.error)S.inst.push(r.data)}
   if(r.error)return toast('خطا: '+r.error.message);
-  S.inst.sort((a,b)=>a.due_date<b.due_date?-1:1);dlg.close();toast('ذخیره شد');render()};
+  const inst=i||r.data;let list=[...pays(inst)];
+  for(const x of items){
+   if(x.empty&&!x.f){if(x.id){const d=await sb.from('payments').update({deleted_at:new Date().toISOString()}).eq('id',x.id);if(d.error)return toast('خطا: '+d.error.message);list=list.filter(p=>p.id!==x.id)}continue}
+   const v={amount:x.a,paid_at:iso(x.g)+'T12:00:00+03:30'};let w;
+   if(x.id)w=await sb.from('payments').update(v).eq('id',x.id).select().single();
+   else w=await sb.from('payments').insert({installment_id:inst.id,...v}).select().single();
+   if(w.error)return toast('خطا: '+w.error.message);
+   list=list.filter(p=>p.id!==w.data.id).concat(w.data);
+   if(x.f)await upRec(w.data.id,x.f)}
+  S.pm[inst.id]=list;S.inst.sort(byDue);dlg.close();toast('ذخیره شد');render()};
 }
 
 function newLoan(){
@@ -401,7 +436,7 @@ function newLoan(){
   const rows=[];for(let k=0;k<cnt;k++){const t=y*12+m-1+k,yy=Math.floor(t/12),mm=t%12+1;let x=null,dd=d;while(!x&&dd>0)x=toG(yy,mm,dd--);rows.push({loan_id:l.id,installment_no:k+1,due_date:iso(x),expected_amount:amt})}
   const r=await sb.from('installments').insert(rows).select();
   if(r.error)return toast('وام ثبت شد ولی اقساط ثبت نشد: '+r.error.message);
-  S.loans.push(l);S.inst.push(...r.data);S.inst.sort((a,b)=>a.due_date<b.due_date?-1:1);dlg.close();toast('وام اضافه شد');render()};
+  S.loans.push(l);S.inst.push(...r.data);S.inst.sort(byDue);dlg.close();toast('وام اضافه شد');render()};
 }
 
 async function pay(iid,pre,pid){
