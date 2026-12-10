@@ -57,7 +57,8 @@ dialog::backdrop{background:#0008}
 select{font:inherit;padding:2px 4px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
 .ck{font-size:11px;line-height:1.35;text-align:center}.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.kp button{padding:10px 0;font-size:16px}
 .dg{color:var(--rd)}
-@media(max-width:820px){.mb{display:inline-block}.side{position:fixed;right:0;top:56px;transform:translateX(100%);transition:.2s;z-index:25;box-shadow:0 0 30px #0005}.side.open{transform:none}main{padding:12px}}
+@media(max-width:820px){body:not(.d) .mb{display:inline-block}body:not(.d) .side{position:fixed;right:0;top:56px;transform:translateX(100%);transition:.2s;z-index:25;box-shadow:0 0 30px #0005}body:not(.d) .side.open{transform:none}body:not(.d) main{padding:12px}body:not(.d) .top{gap:6px;overflow-x:auto}body:not(.d) .top h1{display:none}body:not(.d) .top button{padding:4px 9px;font-size:12px;white-space:nowrap}}
+body.m{max-width:430px;margin:0 auto;box-shadow:0 0 0 1px var(--bd)}body.m .mb{display:inline-block}body.m .side{position:fixed;right:max(0px,calc((100vw - 430px)/2));top:56px;transform:translateX(100%);transition:.2s;z-index:25;box-shadow:0 0 30px #0005}body.m .side.open{transform:none}body.m main{padding:12px}body.m .top{gap:6px;overflow-x:auto}body.m .top h1{display:none}body.m .top button{padding:4px 9px;font-size:12px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -109,6 +110,20 @@ function jpick(inp){
  dlg.onclick=e=>{if(!w.contains(e.target))pn.hidden=true};
 }
 
+
+const MODES=['auto','mobile','desktop'],MLBL={auto:'📱🖥 خودکار',mobile:'📱 موبایل',desktop:'🖥 دسکتاپ'};
+const modeLbl=()=>MLBL[localStorage.getItem('mz_mode')||'auto'];
+function applyMode(){
+ const m=localStorage.getItem('mz_mode')||'auto';
+ document.body.classList.toggle('m',m==='mobile');document.body.classList.toggle('d',m==='desktop');
+ document.querySelector('meta[name=viewport]').content=m==='desktop'?'width=1100':'width=device-width,initial-scale=1';
+}
+function cycleMode(){
+ const m=localStorage.getItem('mz_mode')||'auto';localStorage.setItem('mz_mode',MODES[(MODES.indexOf(m)+1)%3]);
+ applyMode();render();toast('حالت نمایش: '+modeLbl());
+}
+applyMode();
+
 /* ---- state ---- */
 let sb,S={prof:{},av:null,email:'',loans:[],inst:[],pm:{},rm:{},view:'home',open:false,uid:null};
 const cfg=()=>({u:localStorage.getItem('mz_url'),k:localStorage.getItem('mz_key')});
@@ -147,15 +162,22 @@ async function start(){
  const[l,i,p,r]=await Promise.all([q('loans','start_date'),q('installments','due_date'),q('payments','paid_at'),q('receipts','created_at')]);
  const err=l.error||i.error||p.error||r.error;if(err)return toast('خطا: '+err.message);
  S.loans=l.data;const okL=new Set(S.loans.map(x=>x.id));S.inst=i.data.filter(x=>okL.has(x.loan_id));S.pm={};S.rm={};
- const okI=new Set(S.inst.map(x=>x.id));p.data.forEach(x=>okI.has(x.installment_id)&&(S.pm[x.installment_id]=x));r.data.forEach(x=>S.rm[x.payment_id]=x);
+ const okI=new Set(S.inst.map(x=>x.id));p.data.forEach(x=>okI.has(x.installment_id)&&((S.pm[x.installment_id]=S.pm[x.installment_id]||[]).push(x)));r.data.forEach(x=>S.rm[x.payment_id]=x);
  await loadProfile();presence();render();
 }
-const status=i=>{if(S.pm[i.id])return['پرداخت‌شده','ok'];const d=daysTo(i);
- return d<0?['عقب‌افتاده '+fa(-d)+' روز','od']:d<=7?['سررسید '+(d?fa(d)+' روز دیگر':'امروز'),'sn']:['آینده','']};
+const pays=i=>S.pm[i.id]||[];
+const paidSum=i=>pays(i).reduce((t,p)=>t+Number(p.amount),0);
+const isPaid=i=>{const s=paidSum(i),e=Number(i.expected_amount);return e>0?s>=e:s>0};
+const remain=i=>Math.max(0,Number(i.expected_amount||0)-paidSum(i));
+const nextOf=l=>{const n=S.inst.find(i=>i.loan_id===l.id&&!isPaid(i));return n?n.due_date:'9999'};
+const sortL=a=>[...a].sort((x,y)=>nextOf(x)<nextOf(y)?-1:nextOf(x)>nextOf(y)?1:0);
+const status=i=>{if(isPaid(i))return['پرداخت‌شده','ok'];
+ const d=daysTo(i),pt=paidSum(i)>0&&i.expected_amount>0?' — مانده '+money(remain(i)):'';
+ return d<0?['عقب‌افتاده '+fa(-d)+' روز'+pt,'od']:pt?['ناقص'+pt,'sn']:d<=7?['سررسید '+(d?fa(d)+' روز دیگر':'امروز'),'sn']:['آینده','']};
 
 const nm=()=>S.prof.full_name||(S.email||'').split('@')[0];
 const av=(c='')=>S.av?`<img class="av ${c}" src="${S.av}" alt="">`:`<span class="av ${c}">${esc([...(nm()||'؟')][0].toUpperCase())}</span>`;
-const odOf=l=>S.inst.filter(i=>i.loan_id===l.id&&!S.pm[i.id]&&daysTo(i)<0).length;
+const odOf=l=>S.inst.filter(i=>i.loan_id===l.id&&!isPaid(i)&&daysTo(i)<0).length;
 async function loadProfile(){
  const r=await sb.from('profiles').select('*').eq('user_id',S.uid).maybeSingle();
  S.prof=r.data||{};S.av=null;
@@ -165,13 +187,13 @@ function go(v){S.view=v;render();window.scrollTo(0,0)}
 function wire(){
  document.querySelectorAll('[data-v]').forEach(a=>a.onclick=()=>go(a.dataset.v));
  $('#ex').onclick=exportXlsx;$('#nl').onclick=newLoan;$('#mb').onclick=()=>$('#sd').classList.toggle('open');
- $('#tl').onclick=tools;$('#ai').onclick=assistant;tick();if(!window._ck)window._ck=setInterval(tick,1000);
+ $('#vm').onclick=cycleMode;$('#tl').onclick=tools;$('#ai').onclick=assistant;tick();if(!window._ck)window._ck=setInterval(tick,1000);
  $('#lo').onclick=async()=>{if(S.ch){sb.removeChannel(S.ch);S.ch=null}await sb.auth.signOut();login()};
 }
 function shell(inner){
  const side=l=>{const o=l.settled_at?0:odOf(l);return `<a class="nv ${S.view===l.id?'on':''}" data-v="${l.id}">${esc(l.loan_name)}${o?`<span class="bd2">${fa(o)}</span>`:''}</a>`};
- const act=S.loans.filter(l=>!l.settled_at),done=S.loans.filter(l=>l.settled_at);
- app.innerHTML=`<div class="top"><button class="mb" id="mb">☰</button><h1>میزان</h1><span class="ck"><b id="clk"></b><br><span id="onl"></span></span><button id="tl">🧰 ابزارها</button><button id="ai">🤖 دستیار</button><button id="ex">اکسل</button><span data-v="profile" style="cursor:pointer">${av()}</span><button id="lo">خروج</button></div>
+ const act=sortL(S.loans.filter(l=>!l.settled_at)),done=S.loans.filter(l=>l.settled_at);
+ app.innerHTML=`<div class="top"><button class="mb" id="mb">☰</button><h1>میزان</h1><span class="ck"><b id="clk"></b><br><span id="onl"></span></span><button id="vm">${modeLbl()}</button><button id="tl">🧰 ابزارها</button><button id="ai">🤖 دستیار</button><button id="ex">اکسل</button><span data-v="profile" style="cursor:pointer">${av()}</span><button id="lo">خروج</button></div>
  <div class="shell"><aside class="side" id="sd">
  <div class="pf" data-v="profile">${av('lg')}<div><b>${esc(nm())}</b><div class="mu">${esc(S.prof.job_title||S.email||'')}</div></div></div>
  <a class="nv ${S.view==='home'?'on':''}" data-v="home">🏠 داشبورد</a><a class="nv ${S.view==='profile'?'on':''}" data-v="profile">👤 پروفایل من</a>
@@ -183,12 +205,12 @@ function shell(inner){
 function render(){S.view==='home'?home():S.view==='profile'?profile():detail(S.view)}
 
 function home(){
- const act=S.loans.filter(l=>!l.settled_at),done=S.loans.filter(l=>l.settled_at),ids=new Set(act.map(l=>l.id));
- const open=S.inst.filter(i=>ids.has(i.loan_id)&&!S.pm[i.id]);
+ const act=sortL(S.loans.filter(l=>!l.settled_at)),done=S.loans.filter(l=>l.settled_at),ids=new Set(act.map(l=>l.id));
+ const open=S.inst.filter(i=>ids.has(i.loan_id)&&!isPaid(i));
  const al=open.filter(i=>daysTo(i)<=7).map(i=>[i,daysTo(i)]).sort((a,b)=>a[1]-b[1]);
  const name=id=>(S.loans.find(l=>l.id===id)||{}).loan_name;
  const nx=open.find(i=>daysTo(i)>=0),odN=open.filter(i=>daysTo(i)<0).length;
- const sum=Object.values(S.pm).reduce((t,p)=>t+Number(p.amount),0);
+ const sum=Object.values(S.pm).flat().reduce((t,p)=>t+Number(p.amount),0);
  const stats=`<div class="stats"><div class="stat"><span class="mu">وام‌های فعال</span><b>${fa(act.length)}</b></div>
   <div class="stat r"><span class="mu">اقساط عقب‌افتاده</span><b>${fa(odN)}</b></div>
   <div class="stat o"><span class="mu">سررسید بعدی</span><b>${nx?jstr(dOf(nx.due_date)):'—'}</b><span class="mu">${nx?esc(name(nx.loan_id)):''}</span></div>
@@ -197,7 +219,7 @@ function home(){
   `<div>${esc(name(i.loan_id))} — قسط ${fa(i.installment_no)} — ${jstr(dOf(i.due_date))} — ${d<0?'عقب‌افتاده '+fa(-d)+' روز':d?fa(d)+' روز دیگر':'امروز'}</div>`).join('')}
   ${al.length>8?`<div class="mu">و ${fa(al.length-8)} مورد دیگر</div>`:''}</div>`:'';
  const card=l=>{
-  const is=S.inst.filter(i=>i.loan_id===l.id),paid=is.filter(i=>S.pm[i.id]).length,dn=!!l.settled_at,od=odOf(l),n=is.find(i=>!S.pm[i.id]);
+  const is=S.inst.filter(i=>i.loan_id===l.id),paid=is.filter(isPaid).length,dn=!!l.settled_at,od=odOf(l),n=is.find(i=>!isPaid(i));
   const tag=dn?'<span class="chip ok">تسویه کامل</span>':`${od?`<span class="chip od">${fa(od)} قسط عقب‌افتاده</span> `:''}${n?`<span class="chip ${status(n)[1]}">بعدی: ${jstr(dOf(n.due_date))}</span>`:'<span class="chip ok">تمام‌شده</span>'}`;
   return `<div class="card" data-v="${l.id}"><h3>${esc(l.loan_name)}</h3><div class="mu">${esc(l.bank_name||'')}</div>
    <div class="bar"><i style="width:${is.length?paid/is.length*100:0}%"></i></div>
@@ -207,19 +229,19 @@ function home(){
 }
 
 function detail(id){
- const l=S.loans.find(x=>x.id===id),dn=!!l.settled_at,is=S.inst.filter(i=>i.loan_id===id).filter(i=>!S.open||!S.pm[i.id]);
- const rows=is.map(i=>{const p=S.pm[i.id],[s,c]=status(i);
+ const l=S.loans.find(x=>x.id===id),dn=!!l.settled_at,is=S.inst.filter(i=>i.loan_id===id).filter(i=>!S.open||!isPaid(i));
+ const rows=is.map(i=>{const ps=pays(i),[s,c]=status(i);
   return `<tr><td>${fa(i.installment_no??'')}</td><td>${jstr(dOf(i.due_date))}</td><td>${money(i.expected_amount)}</td>
-  <td><span class="chip ${c}">${s}</span></td><td>${p?jstr(dOf(p.paid_at)):'—'}</td><td>${p?money(p.amount):'—'}</td>
-  <td>${p&&S.rm[p.id]?'📎':''}</td><td><button data-i="${i.id}">${p?'ویرایش':'ثبت پرداخت'}</button> <button data-e="${i.id}" title="ویرایش سررسید و مبلغ مورد انتظار">✎</button> <button data-x="${i.id}" class="dg" title="حذف قسط">🗑</button></td></tr>`}).join('');
+  <td><span class="chip ${c}">${s}</span></td><td>${ps.length?ps.map(x=>jstr(dOf(x.paid_at))).join('<br>'):'—'}</td><td>${ps.length?ps.map(x=>money(x.amount)).join('<br>')+(ps.length>1?'<br><b>جمع: '+money(paidSum(i))+'</b>':''):'—'}</td>
+  <td>${ps.some(x=>S.rm[x.id])?'📎':''}</td><td style="white-space:normal;min-width:150px">${esc(i.notes||'')}</td><td><button data-i="${i.id}">${ps.length?'پرداخت‌ها ('+fa(ps.length)+')':'ثبت پرداخت'}</button> <button data-e="${i.id}" title="ویرایش سررسید و مبلغ مورد انتظار">✎</button> <button data-x="${i.id}" class="dg" title="حذف قسط">🗑</button></td></tr>`}).join('');
  shell(`<h2 style="margin:0">${esc(l.loan_name)} ${dn?'<span class="chip ok">تسویه کامل</span>':''}</h2><div class="mu">${esc(l.bank_name||'')} ${l.notes?'— '+esc(l.notes):''}</div>
- <div class="row"><button id="ad">+ افزودن قسط</button><button id="dl" class="dg">حذف وام</button><button id="st" class="${dn?'':'p'}">${dn?'فعال‌سازی مجدد وام':'تسویه کامل وام'}</button>
+ <div class="row"><button id="el">✎ ویرایش وام</button><button id="ad">+ افزودن قسط</button><button id="dl" class="dg">حذف وام</button><button id="st" class="${dn?'':'p'}">${dn?'فعال‌سازی مجدد وام':'تسویه کامل وام'}</button>
  <label style="margin:0"><input type="checkbox" id="op" style="width:auto" ${S.open?'checked':''}> فقط پرداخت‌نشده‌ها</label></div>
- <div class="tw"><table><tr><th>#</th><th>سررسید</th><th>مبلغ مورد انتظار</th><th>وضعیت</th><th>تاریخ پرداخت</th><th>مبلغ پرداختی</th><th>فیش</th><th></th></tr>${rows}</table></div>`);
+ <div class="tw"><table><tr><th>#</th><th>سررسید</th><th>مبلغ مورد انتظار</th><th>وضعیت</th><th>تاریخ پرداخت</th><th>مبلغ پرداختی</th><th>فیش</th><th>توضیحات</th><th></th></tr>${rows}</table></div>`);
  $('#op').onchange=e=>{S.open=e.target.checked;render()};
- $('#ad').onclick=()=>editInst(null,id);$('#dl').onclick=()=>delLoan(l);
+ $('#el').onclick=()=>editLoan(l);$('#ad').onclick=()=>editInst(null,id);$('#dl').onclick=()=>delLoan(l);
  document.querySelectorAll('button[data-x]').forEach(b=>b.onclick=()=>delInst(b.dataset.x));$('#st').onclick=()=>settle(l,!dn);
- document.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>pay(b.dataset.i));
+ document.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>pays(S.inst.find(x=>x.id===b.dataset.i)).length?payList(b.dataset.i):pay(b.dataset.i));
  document.querySelectorAll('button[data-e]').forEach(b=>b.onclick=()=>editInst(b.dataset.e,id));
 }
 
@@ -256,6 +278,20 @@ function presence(){
  ch.on('presence',{event:'sync'},()=>{S.online=Object.keys(ch.presenceState()).length;tick()}).subscribe(async st=>{if(st==='SUBSCRIBED')await ch.track({t:Date.now()})});
  S.ch=ch;
 }
+
+function editLoan(l){
+ dlg.innerHTML=`<h3>ویرایش وام</h3><label>نام وام</label><input id="ln" value="${esc(l.loan_name)}">
+ <label>بانک / وام‌دهنده</label><input id="lb" value="${esc(l.bank_name||'')}">
+ <label>توضیحات وام</label><input id="lo2" value="${esc(l.notes||'')}">
+ <div class="row"><button class="p" id="sv">ذخیره</button><button id="cl">انصراف</button></div>`;
+ dlg.showModal();$('#cl').onclick=()=>dlg.close();
+ $('#sv').onclick=async()=>{
+  const name=$('#ln').value.trim();if(!name)return toast('نام وام را وارد کنید');
+  const v={loan_name:name,bank_name:$('#lb').value.trim()||null,notes:$('#lo2').value.trim()||null};
+  const{error}=await sb.from('loans').update(v).eq('id',l.id);if(error)return toast('خطا: '+error.message);
+  Object.assign(l,v);dlg.close();render();toast('وام ویرایش شد')};
+}
+
 async function delLoan(l){
  if(!confirm('وام «'+l.loan_name+'» حذف شود؟ (از برنامه پنهان می‌شود)'))return;
  const{error}=await sb.from('loans').update({deleted_at:new Date().toISOString()}).eq('id',l.id);
@@ -264,10 +300,10 @@ async function delLoan(l){
  S.inst=S.inst.filter(i=>i.loan_id!==l.id);S.loans=S.loans.filter(x=>x.id!==l.id);S.view='home';render();toast('وام حذف شد');
 }
 async function delInst(iid){
- const i=S.inst.find(x=>x.id===iid),p=S.pm[iid];
- if(!confirm('قسط '+(i.installment_no??'')+(p?' و پرداخت مربوط به آن':'')+' حذف شود؟'))return;
+ const i=S.inst.find(x=>x.id===iid),ps=pays(i);
+ if(!confirm('قسط '+(i.installment_no??'')+(ps.length?' و '+fa(ps.length)+' پرداخت مربوط به آن':'')+' حذف شود؟'))return;
  const t=new Date().toISOString();
- if(p){const r=await sb.from('payments').update({deleted_at:t}).eq('id',p.id);if(r.error)return toast('خطا: '+r.error.message)}
+ if(ps.length){const r=await sb.from('payments').update({deleted_at:t}).eq('installment_id',iid);if(r.error)return toast('خطا: '+r.error.message)}
  const{error}=await sb.from('installments').update({deleted_at:t}).eq('id',iid);if(error)return toast('خطا: '+error.message);
  delete S.pm[iid];S.inst=S.inst.filter(x=>x.id!==iid);render();toast('قسط حذف شد');
 }
@@ -310,8 +346,8 @@ function assistant(){
   const txt=$('#at').value.trim(),f=$('#af').files[0];if(!txt&&!f)return toast('دستور یا فیش را وارد کنید');
   const st=$('#as');st.textContent='در حال پردازش…';
   const keys=[],lines=[];
-  S.loans.filter(l=>!l.settled_at).forEach(l=>S.inst.filter(i=>i.loan_id===l.id&&!S.pm[i.id]).slice(0,4).forEach(i=>{keys.push(i.id);
-   lines.push(`k${keys.length}|${l.loan_name}|${l.bank_name||''}|قسط ${i.installment_no}|سررسید ${nd(jstr(dOf(i.due_date)))}|مبلغ ${i.expected_amount??'نامشخص'}`)}));
+  S.loans.filter(l=>!l.settled_at).forEach(l=>S.inst.filter(i=>i.loan_id===l.id&&!isPaid(i)).slice(0,4).forEach(i=>{keys.push(i.id);
+   lines.push(`k${keys.length}|${l.loan_name}|${l.bank_name||''}|قسط ${i.installment_no}|سررسید ${nd(jstr(dOf(i.due_date)))}|مبلغ ${i.expected_amount??'نامشخص'}${paidSum(i)?` (قبلاً ${paidSum(i)} پرداخت شده)`:''}`)}));
   let file=null;try{if(f)file=await fileB64(f)}catch(e){return st.textContent='خطا: '+e.message}
   const{data,error}=await sb.functions.invoke('ai-assistant',{body:{text:txt,today:nd(jstr(T)),list:lines.join('\n'),file}});
   if(error){let m=error.message;try{const j=await error.context.json();m=j.error||j.message||m}catch(e){}return st.textContent='خطا: '+m}
@@ -334,15 +370,16 @@ function editInst(iid,lid){
  dlg.innerHTML=`<h3>${i?'ویرایش قسط '+fa(i.installment_no??''):'افزودن قسط جدید'}</h3>
  <label>تاریخ سررسید (از تقویم انتخاب کنید)</label><input id="dd" dir="ltr" value="${i?nd(jstr(dOf(i.due_date))):''}">
  <label>مبلغ مورد انتظار (ریال، اختیاری)</label><input id="da" dir="ltr" inputmode="numeric" value="${i&&i.expected_amount!=null?i.expected_amount:''}">
+ <label>توضیحات</label><input id="dn" value="${esc(i&&i.notes||'')}">
  <div class="row"><button class="p" id="sv">ذخیره</button><button id="cl">انصراف</button></div>`;
  dlg.showModal();jpick($('#dd'));$('#cl').onclick=()=>dlg.close();
  $('#sv').onclick=async()=>{
   const g=parseJ($('#dd').value),a=nd($('#da').value).replace(/[,٬\s]/g,''),amt=a?Number(a):null;
   if(!g)return toast('تاریخ سررسید را انتخاب کنید');if(a&&!(amt>=0))return toast('مبلغ درست نیست');
   let r;
-  if(i){r=await sb.from('installments').update({due_date:iso(g),expected_amount:amt}).eq('id',i.id).select().single();if(!r.error)Object.assign(i,r.data)}
+  if(i){r=await sb.from('installments').update({due_date:iso(g),expected_amount:amt,notes:$('#dn').value.trim()||null}).eq('id',i.id).select().single();if(!r.error)Object.assign(i,r.data)}
   else{const no=Math.max(0,...S.inst.filter(x=>x.loan_id===lid).map(x=>x.installment_no||0))+1;
-   r=await sb.from('installments').insert({loan_id:lid,installment_no:no,due_date:iso(g),expected_amount:amt}).select().single();if(!r.error)S.inst.push(r.data)}
+   r=await sb.from('installments').insert({loan_id:lid,installment_no:no,due_date:iso(g),expected_amount:amt,notes:$('#dn').value.trim()||null}).select().single();if(!r.error)S.inst.push(r.data)}
   if(r.error)return toast('خطا: '+r.error.message);
   S.inst.sort((a,b)=>a.due_date<b.due_date?-1:1);dlg.close();toast('ذخیره شد');render()};
 }
@@ -367,42 +404,65 @@ function newLoan(){
   S.loans.push(l);S.inst.push(...r.data);S.inst.sort((a,b)=>a.due_date<b.due_date?-1:1);dlg.close();toast('وام اضافه شد');render()};
 }
 
-async function pay(iid,pre){
- const i=S.inst.find(x=>x.id===iid),p=S.pm[iid],r=p&&S.rm[p.id];
+async function pay(iid,pre,pid){
+ const i=S.inst.find(x=>x.id===iid),p=pid&&pays(i).find(x=>x.id===pid),r=p&&S.rm[p.id];
+ const others=paidSum(i)-(p?Number(p.amount):0),rem=Math.max(0,Number(i.expected_amount||0)-others);
  let link='';
  if(r){const{data}=await sb.storage.from(r.bucket_id).createSignedUrl(r.object_path,300);
   if(data)link=`<div class="row"><a href="${data.signedUrl}" target="_blank" rel="noopener">📎 مشاهده فیش فعلی (${esc(r.original_file_name)})</a></div>`}
  dlg.innerHTML=`${pre?`<div class="alert">🤖 ${esc(pre.note||'')}<br><span class="mu">اطمینان: ${esc(pre.conf||'?')} — لطفاً مقادیر را بررسی کنید و با «ذخیره» تأیید کنید.</span></div>`:''}<h3>${esc((S.loans.find(l=>l.id===i.loan_id)||{}).loan_name)} — قسط ${fa(i.installment_no??'')} — سررسید ${jstr(dOf(i.due_date))}</h3>
+ <div class="mu">${i.expected_amount!=null?`مورد انتظار: ${money(i.expected_amount)} — پرداخت‌های دیگر: ${money(others)} — مانده: ${money(rem)}`:'مبلغ مورد انتظار ثبت نشده'}</div>
+ <label>مبلغ مورد انتظار قسط (قابل ویرایش)</label><input id="pe" dir="ltr" inputmode="numeric" value="${i.expected_amount??''}">
  <label>تاریخ پرداخت (از تقویم انتخاب کنید)</label><input id="pd" dir="ltr" value="${p?nd(jstr(dOf(p.paid_at))):(pre&&pre.date?nd(pre.date):'')}" placeholder="1405/09/20">
- <label>مبلغ پرداختی (ریال)</label><input id="pa" dir="ltr" inputmode="numeric" value="${p?p.amount:((pre&&pre.amt)||i.expected_amount||'')}">
+ <label>مبلغ این پرداخت (ریال)</label><input id="pa" dir="ltr" inputmode="numeric" value="${p?p.amount:((pre&&pre.amt)||rem||'')}">
  <label>فیش واریزی (jpg / png / webp / pdf، حداکثر ۱۰ مگابایت)</label><input id="pf" type="file" accept="image/jpeg,image/png,image/webp,application/pdf">
  ${link}<div class="row"><button class="p" id="sv">ذخیره</button><button id="cl">انصراف</button></div>`;
- dlg.showModal();jpick($('#pd'));if(pre&&pre.file){const dt=new DataTransfer();dt.items.add(pre.file);$('#pf').files=dt.files}$('#cl').onclick=()=>dlg.close();
+ if(!dlg.open)dlg.showModal();jpick($('#pd'));if(pre&&pre.file){const dt=new DataTransfer();dt.items.add(pre.file);$('#pf').files=dt.files}$('#cl').onclick=()=>dlg.close();
  $('#sv').onclick=async()=>{
   const m=nd($('#pd').value).trim().match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})$/);
   const g=m&&toG(+m[1],+m[2],+m[3]),amt=Number(nd($('#pa').value).replace(/[,٬\s]/g,'')),f=$('#pf').files[0];
+  const ev=nd($('#pe').value).replace(/[,٬\s]/g,''),ne=ev?Number(ev):null;
   if(!g)return toast('تاریخ را مثل ۱۴۰۵/۰۹/۲۰ وارد کنید');
   if(!(amt>0))return toast('مبلغ باید بیشتر از صفر باشد');
+  if(ev&&!(ne>=0))return toast('مبلغ مورد انتظار درست نیست');
   if(f&&(f.size>10485760||!['image/jpeg','image/png','image/webp','application/pdf'].includes(f.type)))return toast('نوع یا حجم فایل مجاز نیست');
+  if(ne!==(i.expected_amount==null?null:Number(i.expected_amount))){
+   const u=await sb.from('installments').update({expected_amount:ne}).eq('id',iid);if(u.error)return toast('خطا: '+u.error.message);i.expected_amount=ne}
   const paid_at=g.toISOString().slice(0,10)+'T12:00:00+03:30';
   let row,e;
   if(p){({data:row,error:e}=await sb.from('payments').update({amount:amt,paid_at}).eq('id',p.id).select().single())}
   else{({data:row,error:e}=await sb.from('payments').insert({installment_id:iid,amount:amt,paid_at}).select().single())}
   if(e)return toast('خطا: '+e.message);
-  S.pm[iid]=row;
+  S.pm[iid]=pays(i).filter(x=>x.id!==row.id).concat(row);
   if(f){const ext=f.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'bin';
    const path=`${S.uid}/${row.id}/${Date.now()}.${ext}`;
    const u=await sb.storage.from('payment-receipts').upload(path,f,{contentType:f.type});
    if(u.error)toast('پرداخت ثبت شد ولی آپلود فیش ناموفق بود: '+u.error.message);
    else{const{data:rc,error:e2}=await sb.from('receipts').insert({payment_id:row.id,object_path:path,original_file_name:f.name,mime_type:f.type,file_size:f.size}).select().single();
     if(e2)toast('خطا در ثبت فیش: '+e2.message);else S.rm[row.id]=rc}}
-  dlg.close();toast('ذخیره شد');render()};
+  dlg.close();toast(isPaid(i)?'ذخیره شد — قسط تسویه شد':'ذخیره شد — پرداخت ناقص، مانده '+money(remain(i)));render()};
+}
+
+function payList(iid){
+ const i=S.inst.find(x=>x.id===iid),ps=pays(i);
+ dlg.innerHTML=`<h3>پرداخت‌های قسط ${fa(i.installment_no??'')}</h3><div class="mu">مورد انتظار: ${money(i.expected_amount)} — پرداخت‌شده: ${money(paidSum(i))} — مانده: ${i.expected_amount!=null?money(remain(i)):'—'}</div>
+ <div class="tw" style="margin:10px 0"><table style="min-width:0"><tr><th>تاریخ</th><th>مبلغ</th><th>فیش</th><th></th></tr>${ps.map(p=>`<tr><td>${jstr(dOf(p.paid_at))}</td><td>${money(p.amount)}</td><td>${S.rm[p.id]?'📎':''}</td><td><button data-pe="${p.id}">✎</button> <button data-pd="${p.id}" class="dg">🗑</button></td></tr>`).join('')}</table></div>
+ <div class="row"><button class="p" id="pn">+ پرداخت جدید</button><button id="cl">بستن</button></div>`;
+ if(!dlg.open)dlg.showModal();$('#cl').onclick=()=>dlg.close();$('#pn').onclick=()=>pay(iid);
+ dlg.querySelectorAll('[data-pe]').forEach(b=>b.onclick=()=>pay(iid,null,b.dataset.pe));
+ dlg.querySelectorAll('[data-pd]').forEach(b=>b.onclick=()=>delPay(iid,b.dataset.pd));
+}
+async function delPay(iid,pid){
+ if(!confirm('این پرداخت حذف شود؟'))return;
+ const{error}=await sb.from('payments').update({deleted_at:new Date().toISOString()}).eq('id',pid);if(error)return toast('خطا: '+error.message);
+ S.pm[iid]=(S.pm[iid]||[]).filter(x=>x.id!==pid);render();
+ pays(S.inst.find(x=>x.id===iid)).length?payList(iid):dlg.close();toast('پرداخت حذف شد');
 }
 
 function exportXlsx(){
- const rows=S.inst.map(i=>{const l=S.loans.find(x=>x.id===i.loan_id),p=S.pm[i.id];
+ const rows=S.inst.map(i=>{const l=S.loans.find(x=>x.id===i.loan_id),ps=pays(i),sum=paidSum(i);
   return{'وام':l.loan_name,'بانک':l.bank_name,'شماره قسط':i.installment_no,'سررسید':nd(jstr(dOf(i.due_date))),
-  'مبلغ مورد انتظار':i.expected_amount,'وضعیت':status(i)[0],'تاریخ پرداخت':p?nd(jstr(dOf(p.paid_at))):'','مبلغ پرداختی':p?p.amount:''}});
+  'مبلغ مورد انتظار':i.expected_amount,'وضعیت':status(i)[0],'تعداد پرداخت':ps.length,'تاریخ آخرین پرداخت':ps.length?nd(jstr(dOf(ps[ps.length-1].paid_at))):'','مجموع پرداختی':sum||'','باقی‌مانده':i.expected_amount!=null?remain(i):'','توضیحات':i.notes||''}});
  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'اقساط');
  XLSX.writeFile(wb,'mizan-installments.xlsx');
 }
