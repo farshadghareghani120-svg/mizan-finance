@@ -16,7 +16,7 @@ input,textarea{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--b
 input[type=password]{font-family:Arial,Helvetica,sans-serif;letter-spacing:2px}
 label{display:block;margin:10px 0 4px;color:var(--mu);font-size:13px}
 .top{background:linear-gradient(90deg,#1e40af,#2563eb);color:#fff;padding:8px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:30;height:56px}
-.top h1{font-size:17px;margin:0;flex:1}.top button{background:#ffffff26;border-color:#ffffff40;color:#fff}.mb{display:none}
+.top h1{font-size:17px;margin:0;flex:1}.top button{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:10px;padding:5px 12px;font-size:13px;display:inline-flex;gap:6px;align-items:center;transition:.15s}.top button:hover{background:rgba(255,255,255,.28)}.mb{display:none!important}.mt{display:none}
 .shell{display:flex;align-items:flex-start}
 .side{width:268px;flex-shrink:0;background:var(--card);border-left:1px solid var(--bd);padding:12px;position:sticky;top:56px;height:calc(100vh - 56px);overflow:auto}
 main{flex:1;min-width:0;padding:18px;max-width:1100px}
@@ -63,8 +63,46 @@ dialog::backdrop{background:#0008}
 select{font:inherit;padding:2px 4px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
 .ck{font-size:11px;line-height:1.35;text-align:center}.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.kp button{padding:10px 0;font-size:16px}
 .dg{color:var(--rd)}
-@media(max-width:820px){body:not(.d) .mb{display:inline-block}body:not(.d) .side{position:fixed;right:0;top:56px;transform:translateX(100%);transition:.2s;z-index:25;box-shadow:0 0 30px #0005}body:not(.d) .side.open{transform:none}body:not(.d) main{padding:12px}body:not(.d) .top{gap:6px;overflow-x:auto}body:not(.d) .top h1{display:none}body:not(.d) .top button{padding:4px 9px;font-size:12px;white-space:nowrap}}
-body.m{max-width:430px;margin:0 auto;box-shadow:0 0 0 1px var(--bd)}body.m .mb{display:inline-block}body.m .side{position:fixed;right:max(0px,calc((100vw - 430px)/2));top:56px;transform:translateX(100%);transition:.2s;z-index:25;box-shadow:0 0 30px #0005}body.m .side.open{transform:none}body.m main{padding:12px}body.m .top{gap:6px;overflow-x:auto}body.m .top h1{display:none}body.m .top button{padding:4px 9px;font-size:12px;white-space:nowrap}
+.tabs{display:none;position:fixed;bottom:0;left:0;right:0;z-index:40;background:var(--nb);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-top:.5px solid var(--bd);padding:6px 0 calc(6px + env(safe-area-inset-bottom));justify-content:space-around}
+.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;color:var(--mu);flex:1;cursor:pointer}.tabs a.on{color:var(--pr)}
+.il{display:none;background:var(--card);border-radius:14px;overflow:hidden}.ir{padding:10px 14px;border-bottom:.5px solid var(--bd)}.r1{display:flex;gap:8px;align-items:center}
+.lg{background:var(--card);border-radius:14px;overflow:hidden;margin-bottom:12px}.lr{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:.5px solid var(--bd);cursor:pointer}
+@keyframes up{from{transform:translateY(100%)}}
+@media(max-width:820px){body:not(.d){--bg:#f2f2f7;--card:#fff;--bd:#e5e5ea;--pr:#007aff;--pr2:#e8f1ff;--mu:#8a8a8e;--tx:#111;--nb:rgba(242,242,247,.86)}
+body:not(.d) .side{display:none!important}
+body:not(.d) .top{height:48px;gap:8px;background:var(--nb);color:var(--tx);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--bd);padding:4px 14px}
+body:not(.d) .top button{display:none}
+body:not(.d) .top .dt{display:none}body:not(.d) .top .mt{display:block}
+body:not(.d) .top h1{text-align:center;font-weight:600}body:not(.d) .avw{order:-1}body:not(.d) .ck{order:1;font-size:10px;color:var(--mu)}
+body:not(.d) main{padding:12px 12px calc(84px + env(safe-area-inset-bottom))}
+body:not(.d) .tabs{display:flex}
+body:not(.d) dialog{margin:auto 0 0;width:100%;max-width:100%;border:0;border-radius:18px 18px 0 0;padding:12px 16px calc(16px + env(safe-area-inset-bottom));max-height:88vh}
+body:not(.d) dialog[open]{animation:up .25s ease}
+body:not(.d) dialog::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:var(--bd);margin:0 auto 8px}
+body:not(.d) .ss{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:none;border:0;padding:0}
+body:not(.d) .ss>span{background:var(--card);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}body:not(.d) .ss b{margin:0;font-size:16px}
+body:not(.d) .card,body:not(.d) .pc,body:not(.d) .box{border:0;border-radius:14px}
+body:not(.d) .tw{display:none}body:not(.d) .il{display:block}
+body:not(.d) .row button:not(.p){background:var(--pr2);color:var(--pr);border:0}body:not(.d) .row button.dg{background:var(--rd2);color:var(--rd)}}
+@media(max-width:820px) and (prefers-color-scheme:dark){body:not(.d){--bg:#000;--card:#1c1c1e;--bd:#38383a;--pr:#0a84ff;--pr2:#0a2a4d;--mu:#98989f;--tx:#fff;--nb:rgba(28,28,30,.85)}}
+body.m{max-width:430px;margin:0 auto;box-shadow:0 0 0 1px var(--bd)}body.m .tabs{left:50%;right:auto;width:min(430px,100%);transform:translateX(-50%)}body.m dialog{max-width:430px;margin:auto auto 0}
+body.m{--bg:#f2f2f7;--card:#fff;--bd:#e5e5ea;--pr:#007aff;--pr2:#e8f1ff;--mu:#8a8a8e;--tx:#111;--nb:rgba(242,242,247,.86)}
+body.m .side{display:none!important}
+body.m .top{height:48px;gap:8px;background:var(--nb);color:var(--tx);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--bd);padding:4px 14px}
+body.m .top button{display:none}
+body.m .top .dt{display:none}body.m .top .mt{display:block}
+body.m .top h1{text-align:center;font-weight:600}body.m .avw{order:-1}body.m .ck{order:1;font-size:10px;color:var(--mu)}
+body.m main{padding:12px 12px calc(84px + env(safe-area-inset-bottom))}
+body.m .tabs{display:flex}
+body.m dialog{margin:auto 0 0;width:100%;max-width:100%;border:0;border-radius:18px 18px 0 0;padding:12px 16px calc(16px + env(safe-area-inset-bottom));max-height:88vh}
+body.m dialog[open]{animation:up .25s ease}
+body.m dialog::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:var(--bd);margin:0 auto 8px}
+body.m .ss{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:none;border:0;padding:0}
+body.m .ss>span{background:var(--card);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}body.m .ss b{margin:0;font-size:16px}
+body.m .card,body.m .pc,body.m .box{border:0;border-radius:14px}
+body.m .tw{display:none}body.m .il{display:block}
+body.m .row button:not(.p){background:var(--pr2);color:var(--pr);border:0}body.m .row button.dg{background:var(--rd2);color:var(--rd)}
+@media(prefers-color-scheme:dark){body.m{--bg:#000;--card:#1c1c1e;--bd:#38383a;--pr:#0a84ff;--pr2:#0a2a4d;--mu:#98989f;--tx:#fff;--nb:rgba(28,28,30,.85)}}
 </style>
 </head>
 <body>
@@ -191,25 +229,38 @@ async function loadProfile(){
  if(S.prof.avatar_path){const u=await sb.storage.from('payment-receipts').createSignedUrl(S.prof.avatar_path,3600);S.av=u.data&&u.data.signedUrl}
 }
 function go(v){S.view=v;render();window.scrollTo(0,0)}
+const IC={home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',loans:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18"/>',ai:'<path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/>',tools:'<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'};
+const ic=(n,z=24)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
 function wire(){
  document.querySelectorAll('[data-v]').forEach(a=>a.onclick=()=>go(a.dataset.v));
  $('#ex').onclick=exportXlsx;$('#nl').onclick=newLoan;$('#mb').onclick=()=>$('#sd').classList.toggle('open');
- $('#vm').onclick=cycleMode;$('#tl').onclick=tools;$('#ai').onclick=assistant;tick();if(!window._ck)window._ck=setInterval(tick,1000);
+ $('#vm').onclick=cycleMode;$('#tl').onclick=tools;$('#ai2').onclick=assistant;$('#tl2').onclick=tools;$('#ai').onclick=assistant;tick();if(!window._ck)window._ck=setInterval(tick,1000);
  $('#lo').onclick=async()=>{if(S.ch){sb.removeChannel(S.ch);S.ch=null}await sb.auth.signOut();login()};
 }
 function shell(inner){
  const side=l=>{const o=l.settled_at?0:odOf(l);return `<a class="nv ${S.view===l.id?'on':''}" data-v="${l.id}">${esc(l.loan_name)}${o?`<span class="bd2">${fa(o)}</span>`:''}</a>`};
  const act=sortL(S.loans.filter(l=>!l.settled_at)),done=S.loans.filter(l=>l.settled_at);
- app.innerHTML=`<div class="top"><button class="mb" id="mb">☰</button><h1>میزان</h1><span class="ck"><b id="clk"></b><br><span id="onl"></span></span><button id="vm">${modeLbl()}</button><button id="tl">🧰 ابزارها</button><button id="ai">🤖 دستیار</button><button id="ex">اکسل</button><span data-v="profile" style="cursor:pointer">${av()}</span><button id="lo">خروج</button></div>
+ const inL=!['home','profile','loans'].includes(S.view),ttl=S.view==='home'?'خانه':S.view==='profile'?'پروفایل':S.view==='loans'?'وام‌ها':((S.loans.find(l=>l.id===S.view)||{}).loan_name||'');
+ app.innerHTML=`<div class="top"><button class="mb" id="mb">☰</button><h1><span class="dt">میزان</span><span class="mt">${ttl}</span></h1><span class="ck"><b id="clk"></b><br><span id="onl"></span></span><button id="vm">${modeLbl()}</button><button id="tl">${ic('tools',16)} ابزارها</button><button id="ai">${ic('ai',16)} دستیار</button><button id="ex">اکسل</button><span class="avw" data-v="profile" style="cursor:pointer">${av()}</span><button id="lo">خروج</button></div>
  <div class="shell"><aside class="side" id="sd">
  <div class="pf" data-v="profile">${av('lg')}<div><b>${esc(nm())}</b><div class="mu">${esc(S.prof.job_title||S.email||'')}</div></div></div>
  <a class="nv ${S.view==='home'?'on':''}" data-v="home">🏠 داشبورد</a><a class="nv ${S.view==='profile'?'on':''}" data-v="profile">👤 پروفایل من</a>
  <div class="sh">وام‌های فعال</div>${act.map(side).join('')||'<div class="mu" style="padding:4px 10px">وامی ثبت نشده</div>'}
  ${done.length?`<div class="sh">تسویه‌شده</div>${done.map(side).join('')}`:''}
- <button class="p" id="nl" style="width:100%;margin-top:12px">+ وام جدید</button></aside><main>${inner}</main></div>`;
+ <button class="p" id="nl" style="width:100%;margin-top:12px">+ وام جدید</button></aside><main>${inner}</main></div>
+ <nav class="tabs"><a data-v="home" class="${S.view==='home'?'on':''}">${ic('home')}<span>خانه</span></a><a data-v="loans" class="${S.view==='loans'||inL?'on':''}">${ic('loans')}<span>وام‌ها</span></a><a id="ai2">${ic('ai')}<span>دستیار</span></a><a id="tl2">${ic('tools')}<span>ابزارها</span></a><a data-v="profile" class="${S.view==='profile'?'on':''}">${ic('user')}<span>پروفایل</span></a></nav>`;
  wire();
 }
-function render(){S.view==='home'?home():S.view==='profile'?profile():detail(S.view)}
+function render(){S.view==='home'?home():S.view==='profile'?profile():S.view==='loans'?loansView():detail(S.view)}
+function loansView(){
+ const act=sortL(S.loans.filter(l=>!l.settled_at)),done=S.loans.filter(l=>l.settled_at);
+ const row=l=>{const od=odOf(l),n=S.inst.find(i=>i.loan_id===l.id&&!isPaid(i));
+  return `<div class="lr" data-v="${l.id}"><div style="flex:1;min-width:0"><b>${esc(l.loan_name)}</b><div class="mu">${esc(l.bank_name||'')}${n&&!l.settled_at?' · بعدی '+jstr(dOf(n.due_date)):''}${l.settled_at?' · تسویه‌شده':''}</div></div>${od&&!l.settled_at?`<span class="chip od">${fa(od)}</span>`:''}<span class="mu">‹</span></div>`};
+ shell(`<h4 class="mu" style="margin:4px 4px 6px">وام‌های فعال</h4><div class="lg">${act.map(row).join('')||'<div class="lr mu">وامی ثبت نشده</div>'}</div>
+  ${done.length?`<h4 class="mu" style="margin:4px 4px 6px">تسویه‌شده</h4><div class="lg" style="opacity:.7">${done.map(row).join('')}</div>`:''}
+  <div class="row"><button class="p" id="nl2">+ افزودن وام جدید</button></div>`);
+ $('#nl2').onclick=newLoan;
+}
 
 function home(){
  const act=sortL(S.loans.filter(l=>!l.settled_at)),done=S.loans.filter(l=>l.settled_at),ids=new Set(act.map(l=>l.id));
@@ -243,10 +294,14 @@ function detail(id){
   return `<tr><td>${fa(i.installment_no??'')}</td><td>${jstr(dOf(i.due_date))}</td><td>${money(i.expected_amount)}</td>
   <td><span class="chip ${c}">${s}</span></td><td>${ps.length?ps.map(x=>jstr(dOf(x.paid_at))).join('<br>'):'—'}</td><td>${ps.length?ps.map(x=>money(x.amount)).join('<br>')+(ps.length>1?'<br><b>جمع: '+money(paidSum(i))+'</b>':''):'—'}</td>
   <td>${ps.some(x=>S.rm[x.id])?'📎':''}</td><td style="white-space:normal;min-width:150px">${esc(i.notes||'')}</td><td><button data-i="${i.id}">${ps.length?'پرداخت‌ها ('+fa(ps.length)+')':'ثبت پرداخت'}</button> <button data-e="${i.id}" title="ویرایش کامل ردیف">✎</button> <button data-x="${i.id}" class="dg" title="حذف قسط">🗑</button></td></tr>`}).join('');
+ const irows=is.map(i=>{const ps=pays(i),[s,c]=status(i);
+  return `<div class="ir"><div class="r1"><b>قسط ${fa(i.installment_no??'')}</b><span class="mu">${jstr(dOf(i.due_date))}</span><span class="chip ${c}" style="margin-inline-start:auto">${s}</span></div>
+  <div class="mu">مورد انتظار ${money(i.expected_amount)} · پرداخت‌شده ${money(paidSum(i))}</div>${i.notes?`<div class="mu">${esc(i.notes)}</div>`:''}
+  <div class="row" style="margin:6px 0 0"><button data-i="${i.id}">${ps.length?'پرداخت‌ها ('+fa(ps.length)+')':'ثبت پرداخت'}</button><button data-e="${i.id}">✎</button><button data-x="${i.id}" class="dg">🗑</button></div></div>`}).join('');
  shell(`<h2 style="margin:0">${esc(l.loan_name)} ${dn?'<span class="chip ok">تسویه کامل</span>':''}</h2><div class="mu">${esc(l.bank_name||'')} ${l.notes?'— '+esc(l.notes):''}</div>
  <div class="row"><button id="el">✎ ویرایش وام</button><button id="ad">+ افزودن قسط</button><button id="dl" class="dg">حذف وام</button><button id="st" class="${dn?'':'p'}">${dn?'فعال‌سازی مجدد وام':'تسویه کامل وام'}</button>
  <label style="margin:0"><input type="checkbox" id="op" style="width:auto" ${S.open?'checked':''}> فقط پرداخت‌نشده‌ها</label></div>
- <div class="tw"><table><tr><th>#</th><th>سررسید</th><th>مبلغ مورد انتظار</th><th>وضعیت</th><th>تاریخ پرداخت</th><th>مبلغ پرداختی</th><th>فیش</th><th>توضیحات</th><th></th></tr>${rows}</table></div>`);
+ <div class="tw"><table><tr><th>#</th><th>سررسید</th><th>مبلغ مورد انتظار</th><th>وضعیت</th><th>تاریخ پرداخت</th><th>مبلغ پرداختی</th><th>فیش</th><th>توضیحات</th><th></th></tr>${rows}</table></div><div class="il">${irows}</div>`);
  $('#op').onchange=e=>{S.open=e.target.checked;render()};
  $('#el').onclick=()=>editLoan(l);$('#ad').onclick=()=>editInst(null,id);$('#dl').onclick=()=>delLoan(l);
  document.querySelectorAll('button[data-x]').forEach(b=>b.onclick=()=>delInst(b.dataset.x));$('#st').onclick=()=>settle(l,!dn);
@@ -262,7 +317,9 @@ function profile(){
  <div><label>ایمیل (غیرقابل تغییر)</label><input value="${esc(S.email)}" dir="ltr" readonly></div></div>
  <label>درباره من</label><textarea id="bi" rows="3">${esc(p.bio)}</textarea>
  <div class="row"><button class="p" id="sp2">ذخیره پروفایل</button></div></div>
- <div class="pc"><h3 style="margin:0">تغییر رمز عبور</h3><label>رمز جدید (حداقل ۸ نویسه)</label><input id="np" type="password" dir="ltr" autocomplete="new-password"><div class="row"><button id="cp">تغییر رمز</button></div></div>`);
+ <div class="pc"><h3 style="margin:0">تغییر رمز عبور</h3><label>رمز جدید (حداقل ۸ نویسه)</label><input id="np" type="password" dir="ltr" autocomplete="new-password"><div class="row"><button id="cp">تغییر رمز</button></div></div>
+ <div class="pc"><h3 style="margin:0">برنامه</h3><div class="row"><button id="ex2">خروجی اکسل</button><button id="vm2">${modeLbl()}</button><button id="lo2" class="dg">خروج</button></div></div>`);
+ $('#ex2').onclick=exportXlsx;$('#vm2').onclick=cycleMode;$('#lo2').onclick=()=>$('#lo').click();
  $('#pp').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=document.createElement('img');im.className='av xl';im.src=URL.createObjectURL(f);document.querySelector('.xl').replaceWith(im)};
  $('#sp2').onclick=async()=>{
   const f=$('#pp').files[0];let path=S.prof.avatar_path||null;
